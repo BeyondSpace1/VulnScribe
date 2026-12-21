@@ -2,16 +2,16 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from vulnscribe import __version__
 from vulnscribe.api.errors import validation_error
 from vulnscribe.api.middleware import RequestBodyLimitMiddleware
-from vulnscribe.core import ScannerRegistry, code_target, http_target
 from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
 from vulnscribe.reporting import to_markdown
 from vulnscribe.security.access import LocalAccessMiddleware
+from vulnscribe.services import ScanCapacityError, ScanService
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -28,7 +28,12 @@ app.add_middleware(
 )
 app.add_middleware(LocalAccessMiddleware)
 app.add_exception_handler(RequestValidationError, validation_error)
-registry = ScannerRegistry()
+service = ScanService()
+
+
+@app.exception_handler(ScanCapacityError)
+async def capacity_error(request, exc):
+    return JSONResponse({"detail": "Analysis capacity unavailable"}, status_code=503)
 
 
 @app.get("/health")
@@ -57,27 +62,21 @@ def web_ui():
 
 @app.post("/api/v1/scans/code")
 def scan_code(request: CodeScanRequest, format: str = "json"):
-    result = registry.run(code_target(request.filename, request.source, request.language))
+    if format not in {"json", "markdown"}:
+        raise HTTPException(status_code=400, detail="format must be json or markdown")
+    result = service.scan_code(request)
     if format == "markdown":
         return PlainTextResponse(to_markdown(result), media_type="text/markdown")
-    if format != "json":
-        raise HTTPException(status_code=400, detail="format must be json or markdown")
     return result
 
 
 @app.post("/api/v1/scans/http")
 def scan_http(request: HttpScanRequest, format: str = "json"):
-    result = registry.run(
-        http_target(
-            request.target_label,
-            request.raw_response,
-            request.transport_scheme,
-        )
-    )
+    if format not in {"json", "markdown"}:
+        raise HTTPException(status_code=400, detail="format must be json or markdown")
+    result = service.scan_http(request)
     if format == "markdown":
         return PlainTextResponse(to_markdown(result), media_type="text/markdown")
-    if format != "json":
-        raise HTTPException(status_code=400, detail="format must be json or markdown")
     return result
 
 

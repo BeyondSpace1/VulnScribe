@@ -1,13 +1,23 @@
 from pathlib import Path
 
 import typer
+from pydantic import ValidationError
 from rich import print
 
-from vulnscribe.core import ScannerRegistry, code_target, http_target
+from vulnscribe.models import CodeScanRequest, HttpScanRequest
 from vulnscribe.reporting import to_json, to_markdown
+from vulnscribe.services import ScanService
 
 app = typer.Typer(help="VulnScribe security analysis CLI")
-registry = ScannerRegistry()
+service = ScanService()
+
+
+def read_artifact(file: Path) -> str:
+    with file.open("rb") as stream:
+        data = stream.read(1_048_577)
+    if len(data) > 1_048_576:
+        raise typer.BadParameter("Artifact exceeds byte limit")
+    return data.decode("utf-8", errors="replace")
 
 
 def write_result(result, out: Path, fmt: str):
@@ -25,7 +35,11 @@ def scan_code(file: Path = typer.Argument(..., exists=True, readable=True),
               format: str = typer.Option("json", "--format")):
     if format not in {"json", "markdown"}:
         raise typer.BadParameter("format must be json or markdown")
-    result = registry.run(code_target(file.name, file.read_text(encoding="utf-8", errors="replace"), language))
+    try:
+        request = CodeScanRequest(filename=file.name, source=read_artifact(file), language=language)
+    except ValidationError:
+        raise typer.BadParameter("Invalid source artifact") from None
+    result = service.scan_code(request)
     write_result(result, out, format)
 
 
@@ -46,13 +60,15 @@ def scan_http(
         transport_scheme = transport_scheme.lower()
         if transport_scheme not in {"http", "https"}:
             raise typer.BadParameter("transport-scheme must be http or https")
-    result = registry.run(
-        http_target(
-            file.name,
-            file.read_text(encoding="utf-8", errors="replace"),
-            transport_scheme,
+    try:
+        request = HttpScanRequest(
+            target_label=file.name,
+            raw_response=read_artifact(file),
+            transport_scheme=transport_scheme,
         )
-    )
+    except ValidationError:
+        raise typer.BadParameter("Invalid HTTP artifact") from None
+    result = service.scan_http(request)
     write_result(result, out, format)
 
 

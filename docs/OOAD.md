@@ -65,3 +65,15 @@ Public records contain sanitized design and limitations only; confidential findi
 private artifacts and personal data belong in access-controlled storage outside this
 public repository. Branches are not confidentiality boundaries. Do not claim that
 redaction guarantees confidentiality or that crypto-agility guarantees quantum safety.
+
+## Shared scan service increment
+
+API and CLI construct the same validated request models and invoke ScanService.
+The service admits at most two concurrent scans per instance, rejects excess
+admission without waiting, and releases capacity on success or exception.
+CLI reads are bounded to 1 MiB before decoding; existing character limits apply
+to both interfaces. HTTP request body limits remain separate transport controls.
+These are not global process limits, hard deadlines or worker isolation.
+Verification: service concurrency and failure-cleanup tests, CLI input tests,
+and existing API/CLI regressions. The preceding access-control increment passed
+both hosted verification jobs in run 50807766593; this increment awaits CI.

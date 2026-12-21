@@ -68,3 +68,21 @@ def test_scan_http_explicit_https_reports_missing_hsts(tmp_path):
 
     assert data["target"]["transport_scheme"] == "https"
     assert "VS-HTTP-STRICTTRANSPORTSECURITY" in rule_ids
+
+
+def test_cli_rejects_oversized_artifact(tmp_path):
+    source = tmp_path / "large.py"
+    source.write_bytes(b"x" * 1_048_577)
+    report = tmp_path / "report.json"
+    result = runner.invoke(app, ["scan-code", str(source), "--out", str(report)])
+    assert result.exit_code != 0
+    assert not report.exists()
+
+
+def test_cli_rejects_blank_artifact(tmp_path):
+    source = tmp_path / "blank.py"
+    source.write_text("   ", encoding="utf-8")
+    report = tmp_path / "report.json"
+    result = runner.invoke(app, ["scan-code", str(source), "--out", str(report)])
+    assert result.exit_code != 0
+    assert not report.exists()
