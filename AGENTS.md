@@ -18,6 +18,7 @@ Before meaningful implementation or planning work, inspect these files in order:
 At the start of substantive work, identify the repository, branch, and HEAD SHA from actual Git output. Treat repository code and test output as evidence of implementation; proposals in documentation are not implemented features. If records conflict, state the conflict and seek resolution rather than silently inventing a consensus. Keep canonical records concise and do not duplicate lengthy explanations across files.
 
 ## Approval-first policy
+- For owner-approved automation tasks, follow `docs/AUTOMATION_POLICY.md`; its bounded standing authorization covers routine commits and PRs within approved scope. Explicit merge and release approval remains required.
 - Explain the objective, affected files, risks, and verification plan before implementing a task.
 - Do not commit, push, publish, deploy, delete project data, or install dependencies without explicit approval.
 - Do not perform destructive Git operations or modify Git history.
@@ -26,7 +27,7 @@ At the start of substantive work, identify the repository, branch, and HEAD SHA 
 - Never claim an action is approval-gated unless the environment actually enforces that requirement.
 
 ## Verification
-- After implementing an explicitly approved code change, run `.\scripts\verify.ps1` and report its actual results. If a check fails, investigate and report the failure; never claim success without successful command output.
+- For hosted CI, use the approved verification workflow and record actual run evidence. For local verification, run `.\scripts\verify.ps1` and report its actual results. If a check fails, investigate and report the failure; never claim success without successful command output.
 - Use the repository virtual environment:
   - `.\.venv\Scripts\pytest.exe`
   - `.\.venv\Scripts\ruff.exe check .`
