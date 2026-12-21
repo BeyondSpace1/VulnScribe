@@ -2,7 +2,7 @@
 
 ## Current release state
 
-**No actual release is recorded in this file.** The current branch prepares a preview candidate with Python package metadata version `0.2.0a1`, corresponding to the proposed GitHub pre-release label/tag `v0.2.0-alpha.1`. The candidate is not yet verified or published. Do not create a tag, upload an artifact, or declare a release until exact-head tests, linting, package checks, release-note review, and explicit publication approval are complete.
+**Published pre-release:** `v0.2.0-alpha.1` on 2026-10-24, tag resolves to `20665687971783ecab45432a61aff953a36e62fe`. Python version `0.2.0a1`. GitHub release has no uploaded binary assets. Verification: 75 tests and wheel build passed at `b0c28d47b4e3f8e9a622f8a2df8116c28e9c939b`; Ruff and whitespace passed at style-only follow-up `efe7fe1d62a1ce38ab8d2fb99cdafcc6befbd9a3`. Full tests were not repeated after that follow-up; browser automation and clean wheel installation were not performed. Local-use alpha, not stable or shared-deployment ready.
 
 The previous package metadata version `0.1.0` and merge commits were development state, not proof of a published release.
 
@@ -30,4 +30,4 @@ For each actual release, record:
 - Known issues, unsupported inputs, and security limitations.
 - Approver and publication reference.
 
-Until a release is explicitly made and verified, keep this record empty of release entries.
+Record publication facts separately from verification gaps.

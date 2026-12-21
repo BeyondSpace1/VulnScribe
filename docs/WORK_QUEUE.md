@@ -1,6 +1,6 @@
 # VulnScribe Work Queue
 
-This is the ordered list of candidate tasks. Every item is **PROPOSED** until explicitly approved. Status describes evidence-backed task state; it is not a confidence label or a release declaration.
+This is the ordered list of candidate tasks. New items are **PROPOSED** until explicitly approved. Status describes evidence-backed task state; it is not a confidence label or a release declaration.
 
 ## Status vocabulary
 
@@ -30,9 +30,11 @@ A status must be supported by a reviewable record or actual check output. Do not
 | VS-007 | Define release/support policy before V1.0 | PROPOSED | Owner-approved SemVer, compatibility, support, artifact, and security-fix policy. |
 | VS-008 | Make HSTS evaluation depend on explicit transport context | VERIFIED | Verified in commit `24551b80f881e1ec4dd4d3b47aaf17a2daec55e0`: API, CLI, and scanner regression cases covered unknown/HTTP/HTTPS context; 71 tests passed and Ruff passed. |
 | VS-009 | Reduce Python eval/exec false positives with AST detection | VERIFIED | Verified in commit `24551b80f881e1ec4dd4d3b47aaf17a2daec55e0`: 71 tests passed, Ruff passed; comment/string false positives suppressed, direct eval/exec candidates retain evidence and locations, malformed Python does not fall back to regex. |
-| VS-010 | Deliver a local browser-based scan and report preview | IN_PROGRESS | Local UI supports source/HTTP scans, evidence review, safe DOM rendering, JSON/Markdown downloads, and local-only processing; API/UI tests pass. |
-| VS-011 | Add structured bug reporting and alpha-candidate metadata | IN_PROGRESS | GitHub Issue Form warns against sharing secrets; package/API version strings agree; release notes and limitations are documented; no release is claimed before verification. |
-| VS-012 | Verify and publish the `0.2.0-alpha.1` preview | PROPOSED | Exact candidate tests, Ruff, packaging/install checks, safe UI journey review, known limitations, and explicit approval completed before creating the tag and GitHub pre-release. |
+| VS-010 | Deliver a local browser-based scan and report preview | RELEASED | Local UI supports source/HTTP scans, evidence review, safe DOM rendering, JSON/Markdown downloads, and local-only processing; API/UI tests pass. |
+| VS-011 | Add structured bug reporting and alpha-candidate metadata | RELEASED | GitHub Issue Form warns against sharing secrets; package/API version strings agree; release notes and limitations are documented; Published in `v0.2.0-alpha.1`; see release record. |
+| VS-012 | Publish the `0.2.0-alpha.1` preview | RELEASED | GitHub pre-release and tag verified; verification gaps documented in RELEASES.md. |
+| AUTO-001 | Establish hosted verification and automation policy | IN_PROGRESS | Owner approved Phase 0; require actual CI results before VERIFIED. |
+| AUTO-002 | Configure required checks and branch protection | PROPOSED | Separate owner approval and settings verification required. |
 
 ## Working rules
 
