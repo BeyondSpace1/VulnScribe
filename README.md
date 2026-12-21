@@ -1,8 +1,8 @@
 # VulnScribe — Local Preview
 
-> **Preview candidate:** `0.2.0-alpha.1` (Python package version `0.2.0a1`). This is not a published release yet.
+> **Secure Preview candidate:** `0.2.0-alpha.2` (Python package version `0.2.0a2`). Published preview remains alpha.1 until owner-approved release.
 
-Local-first, evidence-first vulnerability analysis preview. Use the browser interface or CLI to scan supported source snippets and supplied raw HTTP responses, review candidate findings, and export JSON/Markdown reports. The current branch is preparing the first `0.2.0-alpha.1` preview candidate; publication follows exact-candidate verification.
+Local-first, evidence-first vulnerability analysis preview. Use the browser interface or CLI to scan supported source snippets and supplied raw HTTP responses, review candidate findings, and export JSON/Markdown reports. Secure Preview adds local access checks, shared scan admission, best-effort evidence masking and report-origin labels.
 
 **Safety boundary:** this version does not contact live targets, execute uploaded code, clone repositories, or perform active tests. Only analyze artifacts you are authorized to handle. Findings are candidates, not proof of exploitability.
 
@@ -15,7 +15,7 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
-uvicorn vulnscribe.api.main:app --reload
+uvicorn vulnscribe.api.main:app --host 127.0.0.1
 ```
 Open the local web interface at http://127.0.0.1:8000/ or the API docs at http://127.0.0.1:8000/docs. The server binds to loopback by default; do not expose it publicly.
 
@@ -45,6 +45,8 @@ For HTTP-response scans, pass `--transport-scheme https` only when the captured 
 - No source is executed, no live target is contacted, and no AI analysis is performed.
 - The HSTS check requires an explicit transport scheme; unknown transport suppresses the missing-HSTS candidate and reports a warning.
 - Scanner precision/recall has not been established by the synthetic regression suite.
+
+Evidence masking is incomplete; inspect all report fields before sharing. Origin labels do not establish authenticity. Admission limits are per service instance, not hard execution deadlines. See SECURITY.md for confidential reporting guidance.
 
 ## Important design choices
 - Deterministic rules create candidate findings; AI is not required for V1.

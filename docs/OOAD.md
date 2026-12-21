@@ -90,3 +90,10 @@ regardless of their submitted origin. Neither classification establishes
 cryptographic authenticity. Markdown escapes scan identifiers and summary labels.
 The preceding shared-service commit 61729a44d6491496f467b81e7b9a2528b2242c5b
 passed both hosted verification jobs. This increment awaits verification.
+
+## Integration candidate
+
+Local port ranges, cross-site fetch metadata and Content-Length validation are
+tightened; API responses are marked non-cacheable. Version metadata is prepared
+for 0.2.0a2, not a published release. Governance commit 4cadf163 passed both jobs
+in run 50810186349. Exact candidate verification remains required.
