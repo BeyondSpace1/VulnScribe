@@ -1,4 +1,4 @@
-# VulnScribe OOAD — MVP Design
+# VulnScribe OOAD — Secure Preview design
 
 ## Vision
 A modular analysis platform that converts authorized source artifacts and HTTP exchanges into evidence-backed candidate findings and reproducible reports.
@@ -41,3 +41,27 @@ A modular analysis platform that converts authorized source artifacts and HTTP e
 - Preserve rule IDs and provenance for reproducibility.
 - Never assign CVSS without a validated vector and calculator.
 - Treat uploaded content as untrusted data, not as instructions.
+
+## Secure Preview architecture (approved work, verification pending)
+
+Retain a modular monolith and the existing domain models. Separate transport access
+policy, application orchestration, scanner strategies, evidence protection and report
+rendering incrementally. API and CLI should ultimately share input and analysis
+policies. Do not introduce empty abstractions for future features.
+
+The first increment adds local HTTP authority/origin validation and generic request
+validation errors. These controls are not authentication. Bind the server to loopback;
+shared deployment remains outside the supported boundary.
+
+Subsequent increments target bounded admission, shared input policies, evidence
+redaction and explicit report origin. Hard execution deadlines, worker isolation,
+cryptographic authenticity and shared deployment require separate verification.
+Preserve candidate semantics, passive analysis and existing scanner contracts.
+
+## Documentation and verification
+
+Record requirements, implementation, tests and exact verification evidence together.
+Public records contain sanitized design and limitations only; confidential findings,
+private artifacts and personal data belong in access-controlled storage outside this
+public repository. Branches are not confidentiality boundaries. Do not claim that
+redaction guarantees confidentiality or that crypto-agility guarantees quantum safety.

@@ -1,0 +1,40 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from vulnscribe.api.main import app
+
+client = TestClient(app, base_url="http://localhost:8000")
+
+
+@pytest.mark.parametrize("host", ["example.invalid", "localhost.example.invalid", "127.0.0.2"])
+def test_nonlocal_host_rejected(host):
+    assert client.get("/health", headers={"Host": host}).status_code == 403
+
+
+@pytest.mark.parametrize("origin", ["null", "http://example.invalid", "http://localhost:9000"])
+def test_untrusted_origin_rejected(origin):
+    response = client.post("/api/v1/scans/code", headers={"Origin": origin}, json={})
+    assert response.status_code == 403
+
+
+def test_matching_origin_accepted():
+    response = client.post(
+        "/api/v1/scans/code",
+        headers={"Origin": "http://localhost:8000"},
+        json={"filename": "sample.py", "source": "x = 1", "language": "python"},
+    )
+    assert response.status_code == 200
+
+
+def test_validation_does_not_echo_input():
+    response = client.post(
+        "/api/v1/scans/http",
+        json={"transport_scheme": "SYNTHETIC_PRIVATE_MARKER", "raw_response": "sample"},
+    )
+    assert response.status_code == 422
+    assert "SYNTHETIC_PRIVATE_MARKER" not in response.text
+
+
+def test_duplicate_host_rejected():
+    response = client.get("/health", headers=[("Host", "localhost"), ("Host", "localhost")])
+    assert response.status_code == 403

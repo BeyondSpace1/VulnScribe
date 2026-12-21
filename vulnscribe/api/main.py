@@ -1,14 +1,17 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from vulnscribe import __version__
+from vulnscribe.api.errors import validation_error
 from vulnscribe.api.middleware import RequestBodyLimitMiddleware
 from vulnscribe.core import ScannerRegistry, code_target, http_target
 from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
 from vulnscribe.reporting import to_markdown
+from vulnscribe.security.access import LocalAccessMiddleware
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -23,7 +26,10 @@ app.add_middleware(
     RequestBodyLimitMiddleware,
     max_body_size=1_048_576,
 )
+app.add_middleware(LocalAccessMiddleware)
+app.add_exception_handler(RequestValidationError, validation_error)
 registry = ScannerRegistry()
+
 
 @app.get("/health")
 def health():
