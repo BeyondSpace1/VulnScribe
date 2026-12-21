@@ -11,7 +11,7 @@ from vulnscribe.api.middleware import RequestBodyLimitMiddleware
 from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
 from vulnscribe.reporting import to_markdown
 from vulnscribe.security.access import LocalAccessMiddleware
-from vulnscribe.services import ScanCapacityError, ScanService
+from vulnscribe.services import ScanCapacityError, ScanService, protect_result
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -82,7 +82,8 @@ def scan_http(request: HttpScanRequest, format: str = "json"):
 
 @app.post("/api/v1/reports/markdown", response_class=PlainTextResponse)
 def report_markdown(result: ScanResult):
-    """Render a validated scan result without rescanning or changing its scan ID."""
+    """Render externally supplied results without asserting authenticity."""
+    result = protect_result(result, origin="client_supplied")
     return PlainTextResponse(to_markdown(result), media_type="text/markdown")
 
 

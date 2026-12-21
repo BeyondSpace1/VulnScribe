@@ -3,7 +3,8 @@
 from threading import BoundedSemaphore
 
 from vulnscribe.core import ScannerRegistry, code_target, http_target
-from vulnscribe.models import CodeScanRequest, HttpScanRequest
+from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
+from vulnscribe.security.redaction import redact_evidence
 
 
 class ScanCapacityError(RuntimeError):
@@ -29,6 +30,15 @@ class ScanService:
         if not self._slots.acquire(blocking=False):
             raise ScanCapacityError("Analysis capacity unavailable")
         try:
-            return self.registry.run(target)
+            result = self.registry.run(target)
+            return protect_result(result, origin="engine_generated")
         finally:
             self._slots.release()
+
+
+def protect_result(result: ScanResult, *, origin):
+    findings = [
+        finding.model_copy(update={"evidence": redact_evidence(finding.evidence)})
+        for finding in result.findings
+    ]
+    return result.model_copy(update={"origin": origin, "findings": findings})

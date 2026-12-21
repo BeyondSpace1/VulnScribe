@@ -20,7 +20,9 @@ def to_markdown(result: ScanResult) -> str:
     lines = [
         "# VulnScribe Security Analysis Report",
         "",
-        f"- **Scan ID:** `{result.scan_id}`",
+        f"- **Scan ID:** {_markdown_text(result.scan_id)}",
+        f"- **Reported origin:** {_markdown_text(result.origin)}",
+        "- **Authenticity:** Not independently verified",
         f"- **Created:** {result.created_at.isoformat()}",
         f"- **Input:** {_markdown_text(result.target.get('filename', 'unknown'))}",
         f"- **Type:** {_markdown_text(result.target.get('type', 'unknown'))}",
@@ -34,7 +36,7 @@ def to_markdown(result: ScanResult) -> str:
     ]
 
     lines += [
-        f"| {severity} | {count} |"
+        f"| {_markdown_text(severity)} | {count} |"
         for severity, count in result.summary.items()
     ]
 
@@ -95,8 +97,8 @@ def to_markdown(result: ScanResult) -> str:
         "## Methodology",
         "",
         (
-            "VulnScribe MVP deterministic checks; no active tests, "
-            "code execution, or external AI analysis were performed."
+            "VulnScribe supports passive deterministic checks. "
+            "Externally supplied results do not establish how analysis was performed."
         ),
     ]
 

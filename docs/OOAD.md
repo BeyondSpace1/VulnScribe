@@ -77,3 +77,16 @@ These are not global process limits, hard deadlines or worker isolation.
 Verification: service concurrency and failure-cleanup tests, CLI input tests,
 and existing API/CLI regressions. The preceding access-control increment passed
 both hosted verification jobs in run 50807766593; this increment awaits CI.
+
+## Evidence and origin increment
+
+The shared scan service masks recognized sensitive patterns in finding evidence
+before returning results. Imported report evidence receives the same masking.
+This is best-effort, not comprehensive secret detection; other report fields
+may contain sensitive information. Review exports before sharing.
+Engine-generated origin describes the current service operation only. Imported
+results are always classified as client-supplied at the API export boundary,
+regardless of their submitted origin. Neither classification establishes
+cryptographic authenticity. Markdown escapes scan identifiers and summary labels.
+The preceding shared-service commit 61729a44d6491496f467b81e7b9a2528b2242c5b
+passed both hosted verification jobs. This increment awaits verification.

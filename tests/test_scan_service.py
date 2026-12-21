@@ -3,7 +3,7 @@ from threading import Event
 
 import pytest
 
-from vulnscribe.models import CodeScanRequest
+from vulnscribe.models import CodeScanRequest, ScanResult
 from vulnscribe.services import ScanCapacityError, ScanService
 
 
@@ -15,7 +15,7 @@ def test_capacity_rejection_and_release():
         def run(self, target):
             entered.set()
             assert release.wait(5)
-            return target
+            return ScanResult(target={"filename": target.filename}, findings=[], summary={})
 
     service = ScanService(Registry(), max_concurrent=1)
     request = CodeScanRequest(source="x = 1")
@@ -27,8 +27,8 @@ def test_capacity_rejection_and_release():
                 service.scan_code(request)
         finally:
             release.set()
-        assert future.result(timeout=5).source == request.source
-    assert service.scan_code(request).source == request.source
+        assert future.result(timeout=5).origin == "engine_generated"
+    assert service.scan_code(request).origin == "engine_generated"
 
 
 def test_capacity_released_after_failure():

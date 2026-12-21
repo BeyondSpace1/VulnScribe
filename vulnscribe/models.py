@@ -50,6 +50,7 @@ class Finding(BaseModel):
 
 
 class ScanResult(BaseModel):
+    origin: Literal["engine_generated", "client_supplied", "unspecified"] = "unspecified"
     scan_id: str = Field(default_factory=lambda: f"scan-{uuid4().hex[:12]}")
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     target: dict[str, str | None]
