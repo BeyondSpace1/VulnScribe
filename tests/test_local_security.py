@@ -38,3 +38,18 @@ def test_validation_does_not_echo_input():
 def test_duplicate_host_rejected():
     response = client.get("/health", headers=[("Host", "localhost"), ("Host", "localhost")])
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("host", ["localhost:0", "localhost:65536", "[::1]:99999"])
+def test_invalid_local_port_rejected(host):
+    assert client.get("/health", headers={"Host": host}).status_code == 403
+
+
+def test_cross_site_fetch_rejected():
+    assert client.get("/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+
+
+def test_scan_response_not_cacheable():
+    response = client.post("/api/v1/scans/code", json={"source": "x = 1"})
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"

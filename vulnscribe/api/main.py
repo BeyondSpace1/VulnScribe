@@ -31,6 +31,15 @@ app.add_exception_handler(RequestValidationError, validation_error)
 service = ScanService()
 
 
+@app.middleware("http")
+async def response_privacy(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.exception_handler(ScanCapacityError)
 async def capacity_error(request, exc):
     return JSONResponse({"detail": "Analysis capacity unavailable"}, status_code=503)

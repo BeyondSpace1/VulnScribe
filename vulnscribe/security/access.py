@@ -22,6 +22,10 @@ class LocalAccessMiddleware:
         hosts = [value for key, value in headers if key.lower() == b"host"]
         origins = [value for key, value in headers if key.lower() == b"origin"]
         allowed = len(hosts) == 1 and _LOCAL_HOST.fullmatch(hosts[0])
+        if allowed:
+            authority = hosts[0].rsplit(b"]", 1)[-1] if hosts[0].startswith(b"[") else hosts[0]
+            if b":" in authority:
+                allowed = 1 <= int(authority.rsplit(b":", 1)[1]) <= 65535
         if allowed and origins:
             scheme = scope.get("scheme", "http")
             allowed = (
@@ -29,6 +33,9 @@ class LocalAccessMiddleware:
                 and len(origins) == 1
                 and origins[0].lower() == scheme.encode() + b"://" + hosts[0].lower()
             )
+        fetch_sites = [value for key, value in headers if key.lower() == b"sec-fetch-site"]
+        if fetch_sites and (len(fetch_sites) != 1 or fetch_sites[0] == b"cross-site"):
+            allowed = False
         if not allowed:
             response = JSONResponse(
                 {"detail": "Local access policy rejected request"},

@@ -29,6 +29,9 @@ class RequestBodyLimitMiddleware:
             return
 
         if content_lengths:
+            if not content_lengths[0].isdigit():
+                await self._reject(scope, receive, send, 400, "Invalid Content-Length header")
+                return
             try:
                 declared_size = int(content_lengths[0])
             except ValueError:
@@ -68,6 +71,10 @@ class RequestBodyLimitMiddleware:
 
             if not message.get("more_body", False):
                 break
+
+        if content_lengths and len(body) != declared_size:
+            await self._reject(scope, receive, send, 400, "Invalid Content-Length header")
+            return
 
         body_bytes = bytes(body)
         replayed = False
