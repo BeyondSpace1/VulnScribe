@@ -99,3 +99,21 @@ The current `docs/CHATGPT_PROJECT_CONTEXT.md` is a concise project-only handoff 
 ## Recording new decisions
 
 Add a dated entry only when the date and decision are known. Each entry should include status, decision/question, rationale/evidence, consequences, and the approving authority where approval occurred. Distinguish PROPOSED from APPROVED; never invent approval dates or consensus.
+
+## Secure Preview decisions — 2026-12-21
+
+**D-006 — APPROVED:** Owner authorized Phase 1 Secure Preview. Preserve passive
+local-first modular analysis; incrementally separate shared orchestration and
+security policies. Merge and release remain separately approved.
+
+**D-007 — APPROVED:** Documentation is integral to development; confidential
+assessments stay outside public repository history. See DOCUMENTATION_POLICY.md.
+
+**D-008 — DOCUMENTED BASELINE:** Report origin is distinct from authenticity.
+Imported origin is overridden at the export boundary. Evidence masking is best-effort.
+
+**D-009 — DOCUMENTED BASELINE:** Crypto-agility policy precedes implementation;
+no custom primitives or unsupported quantum-resistance claims.
+
+Q-001 through Q-005 remain open except that local individual preview is the
+approved current scope; future deployment audience remains unresolved.

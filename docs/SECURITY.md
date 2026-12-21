@@ -15,3 +15,13 @@ All source text, filenames, HTTP exchanges, repository contents, and future scan
 
 ## Reporting discipline
 Severity is an estimate based on rule metadata. Confidence is separate from severity. A finding is not confirmed until reviewed. CVSS is not assigned automatically in this MVP. Do not claim exploitation from static pattern matches.
+
+## Local preview controls
+
+The Secure Preview branch implements local authority/origin checks, generic request
+validation errors, bounded request/file inputs, shared scan admission and best-effort
+evidence masking. Imported report origin is explicitly untrusted. These controls
+passed hosted verification at commit 7e5f44db941cbad4d454f3ad4edb8978647061b6, run 50809714969.
+Bind to loopback. These controls do not authenticate local callers, enforce hard
+execution deadlines or guarantee confidentiality. Review all report fields before
+sharing. See the root SECURITY.md for disclosure guidance.
