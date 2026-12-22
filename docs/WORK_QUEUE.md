@@ -45,8 +45,8 @@ A status must be supported by a reviewable record or actual check output. Do not
 | VS-015 | Recognized evidence masking and report origin | VERIFIED | Run 50809714969, both jobs; limited scope, not authenticity or complete redaction. |
 | VS-016 | Documentation and disclosure policy | IMPLEMENTED | Policy files; private reporting channel not verified. |
 | VS-017 | Direct dependency inventory and crypto policy | IMPLEMENTED | Declaration inventory only; resolved SBOM and audit outstanding. |
-| VS-018 | Secure Preview integration and release preparation | IN_PROGRESS | Pre-review candidate passed run 50813315796; owner approved security fixes and merge on 2026-12-22. Release remains separate. |
-| VS-019 | Secure Preview self-review hardening | IMPLEMENTED | Request budgets, report integrity, CLI output protection and offline API schema; exact-commit CI required. |
+| VS-018 | Secure Preview integration and release preparation | VERIFIED | Code candidate passed both Python jobs in run 51035568964; release remains separate. |
+| VS-019 | Secure Preview self-review hardening | VERIFIED | Commit `9e75eb32f1eec963290174214f6e6cbdbb785c69`, run 51035568964: 113 tests per Python version, Ruff, whitespace, wheel build and clean wheel smoke passed. |
 
 ## Working rules
 

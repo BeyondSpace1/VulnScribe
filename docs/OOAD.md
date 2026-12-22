@@ -109,3 +109,10 @@ The CLI exclusively creates new reports with restricted POSIX permissions.
 Interactive third-party-asset API documentation is disabled; OpenAPI JSON and
 the local web interface remain available. Verification runs on the same
 approved CI matrix. Hard worker isolation and runtime deadlines remain open.
+
+Hosted verification of code candidate `9e75eb32f1eec963290174214f6e6cbdbb785c69`:
+[run 51035568964](https://github.com/BeyondSpace1/VulnScribe/actions/runs/51035568964);
+merge-test commit `83e9eb92d8008968650dce0f09b9838377c76e4d`.
+Both Python 3.11 and 3.12 jobs passed 113 tests (one warning), lint, whitespace,
+wheel build and clean wheel smoke checks. No browser or dependency advisory audit
+was performed. The subsequent documentation-only evidence update requires its own CI.
