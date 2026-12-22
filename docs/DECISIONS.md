@@ -117,3 +117,10 @@ no custom primitives or unsupported quantum-resistance claims.
 
 Q-001 through Q-005 remain open except that local individual preview is the
 approved current scope; future deployment audience remains unresolved.
+
+
+## Secure Preview decisions — 2026-12-22
+
+**D-010 — APPROVED:** Owner authorized self-security review, scoped fixes,
+committing and merging after verification. Publication remains separate.
+Maintain the existing passive, local-only product boundary.

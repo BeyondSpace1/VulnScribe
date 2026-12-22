@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
 
+from vulnscribe.security.limits import MAX_FINDINGS
+
 
 class InputType(StrEnum):
     SOURCE_CODE = "source_code"
@@ -54,7 +56,7 @@ class ScanResult(BaseModel):
     scan_id: str = Field(default_factory=lambda: f"scan-{uuid4().hex[:12]}")
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     target: dict[str, str | None]
-    findings: list[Finding]
+    findings: list[Finding] = Field(max_length=MAX_FINDINGS)
     summary: dict[str, int]
     warnings: list[str] = Field(default_factory=list)
 

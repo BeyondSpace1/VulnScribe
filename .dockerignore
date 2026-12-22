@@ -8,3 +8,6 @@ __pycache__
 .env.*
 reports
 *.sqlite3
+
+report.json
+report.md

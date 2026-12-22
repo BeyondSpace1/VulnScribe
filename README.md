@@ -15,9 +15,9 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
-uvicorn vulnscribe.api.main:app --host 127.0.0.1
+uvicorn vulnscribe.api.main:app --host 127.0.0.1 --no-proxy-headers --limit-concurrency 16
 ```
-Open the local web interface at http://127.0.0.1:8000/ or the API docs at http://127.0.0.1:8000/docs. The server binds to loopback by default; do not expose it publicly.
+Open the local web interface at http://127.0.0.1:8000/ or the local API schema at http://127.0.0.1:8000/openapi.json. Remote-asset interactive API documentation is disabled. The server binds to loopback by default; do not expose it publicly.
 
 ## Local web interface
 
@@ -27,8 +27,8 @@ The **Report a bug** link opens the repository's GitHub Issue Form in a browser.
 
 ## CLI
 ```powershell
-vulnscribe scan-code .\samples\unsafe_example.php --out report.json
-vulnscribe scan-http .\samples\http_response.txt --format markdown --out report.md
+vulnscribe scan-code .\samples\unsafe_example.php --out reports/report.json
+vulnscribe scan-http .\samples\http_response.txt --format markdown --out reports/report.md
 pytest
 ```
 
@@ -39,6 +39,8 @@ For HTTP-response scans, pass `--transport-scheme https` only when the captured 
 - `POST /api/v1/scans/code` JSON: `{"filename":"app.php","source":"...","language":"php"}`
 - `POST /api/v1/scans/http` JSON: `{"raw_response":"HTTP/1.1 200 OK\\r\\n...","transport_scheme":"https"}` (`transport_scheme` is optional; only use `https` when known from capture context)
 
+CLI defaults to the ignored `reports/` directory. CLI output files are created exclusively (choose a new name if one exists). On POSIX, new reports use owner-only permissions; on Windows use an access-controlled directory. Do not store private reports in a shared or synced folder.
+
 ## Preview limitations
 - This is a local preview, not a stable or production-hardened release.
 - Findings are deterministic candidates, not confirmed vulnerabilities or proof of exploitability.
@@ -46,7 +48,7 @@ For HTTP-response scans, pass `--transport-scheme https` only when the captured 
 - The HSTS check requires an explicit transport scheme; unknown transport suppresses the missing-HSTS candidate and reports a warning.
 - Scanner precision/recall has not been established by the synthetic regression suite.
 
-Evidence masking is incomplete; inspect all report fields before sharing. Origin labels do not establish authenticity. Admission limits are per service instance, not hard execution deadlines. See SECURITY.md for confidential reporting guidance.
+Evidence masking is incomplete; inspect all report fields before sharing. Origin labels do not establish authenticity. Request admission, body-receive and scanner work budgets bound common resource risks. Oversized source lines, complex syntax or more than 200 candidate findings are rejected instead of silently returning a partial report. These are per-process controls, not hard execution deadlines. See SECURITY.md for confidential reporting guidance.
 
 ## Important design choices
 - Deterministic rules create candidate findings; AI is not required for V1.

@@ -34,7 +34,9 @@ class LocalAccessMiddleware:
                 and origins[0].lower() == scheme.encode() + b"://" + hosts[0].lower()
             )
         fetch_sites = [value for key, value in headers if key.lower() == b"sec-fetch-site"]
-        if fetch_sites and (len(fetch_sites) != 1 or fetch_sites[0] == b"cross-site"):
+        if fetch_sites and (
+            len(fetch_sites) != 1 or fetch_sites[0] not in {b"same-origin", b"none"}
+        ):
             allowed = False
         if not allowed:
             response = JSONResponse(

@@ -62,7 +62,7 @@ def to_markdown(result: ScanResult) -> str:
             "- **CVSS:** Not scored automatically",
             f"- **Validation status:** {_markdown_text(f.validation_status)}",
             "",
-            _markdown_text(f.description),
+            "Description: " + _markdown_text(f.description),
             "",
             "**Evidence**",
             "",
@@ -82,7 +82,7 @@ def to_markdown(result: ScanResult) -> str:
             "",
             "**Remediation**",
             "",
-            _markdown_text(f.remediation),
+            "Recommendation: " + _markdown_text(f.remediation),
             "",
             "**References**",
         ]

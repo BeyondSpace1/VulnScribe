@@ -42,7 +42,7 @@ A modular analysis platform that converts authorized source artifacts and HTTP e
 - Never assign CVSS without a validated vector and calculator.
 - Treat uploaded content as untrusted data, not as instructions.
 
-## Secure Preview architecture (approved work, verification pending)
+## Secure Preview architecture
 
 Retain a modular monolith and the existing domain models. Separate transport access
 policy, application orchestration, scanner strategies, evidence protection and report
@@ -76,7 +76,7 @@ to both interfaces. HTTP request body limits remain separate transport controls.
 These are not global process limits, hard deadlines or worker isolation.
 Verification: service concurrency and failure-cleanup tests, CLI input tests,
 and existing API/CLI regressions. The preceding access-control increment passed
-both hosted verification jobs in run 50807766593; this increment awaits CI.
+both hosted verification jobs in run 50807766593; this increment passed hosted verification (run 50808494138).
 
 ## Evidence and origin increment
 
@@ -89,11 +89,23 @@ results are always classified as client-supplied at the API export boundary,
 regardless of their submitted origin. Neither classification establishes
 cryptographic authenticity. Markdown escapes scan identifiers and summary labels.
 The preceding shared-service commit 61729a44d6491496f467b81e7b9a2528b2242c5b
-passed both hosted verification jobs. This increment awaits verification.
+passed both hosted verification jobs. This increment passed hosted verification (run 50809714969).
 
 ## Integration candidate
 
 Local port ranges, cross-site fetch metadata and Content-Length validation are
 tightened; API responses are marked non-cacheable. Version metadata is prepared
 for 0.2.0a2, not a published release. Governance commit 4cadf163 passed both jobs
-in run 50810186349. Exact candidate verification remains required.
+in run 50810186349. The pre-self-review candidate c86bce6e7f5c4ae8f27b6acd20f0ed20a064be50 passed both hosted jobs in run 50813315796.
+
+
+## Self-review increment
+
+RequestBodyLimitMiddleware owns transport admission, body receive time and
+framing validation. StaticCodeScanner enforces finite line, AST and candidate
+budgets and raises AnalysisLimitError; API and CLI translate this to a safe
+error. Protect_result normalizes imported validation state and severity counts.
+The CLI exclusively creates new reports with restricted POSIX permissions.
+Interactive third-party-asset API documentation is disabled; OpenAPI JSON and
+the local web interface remain available. Verification runs on the same
+approved CI matrix. Hard worker isolation and runtime deadlines remain open.

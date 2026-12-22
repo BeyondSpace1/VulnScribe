@@ -11,6 +11,7 @@ from vulnscribe.api.middleware import RequestBodyLimitMiddleware
 from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
 from vulnscribe.reporting import to_markdown
 from vulnscribe.security.access import LocalAccessMiddleware
+from vulnscribe.security.limits import AnalysisLimitError
 from vulnscribe.services import ScanCapacityError, ScanService, protect_result
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -18,6 +19,8 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 app = FastAPI(
     title="VulnScribe",
     version=__version__,
+    docs_url=None,
+    redoc_url=None,
     description="Local-first, evidence-first vulnerability analysis preview. "
     "Do not expose publicly without authentication and hardening.",
 )
@@ -34,15 +37,22 @@ service = ScanService()
 @app.middleware("http")
 async def response_privacy(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     return response
 
 
 @app.exception_handler(ScanCapacityError)
 async def capacity_error(request, exc):
     return JSONResponse({"detail": "Analysis capacity unavailable"}, status_code=503)
+
+
+@app.exception_handler(AnalysisLimitError)
+async def analysis_limit_error(request, exc):
+    return JSONResponse({"detail": "Input exceeds analysis limits"}, status_code=413)
 
 
 @app.get("/health")

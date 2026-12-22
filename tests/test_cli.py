@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 
 from typer.testing import CliRunner
 
@@ -86,3 +88,28 @@ def test_cli_rejects_blank_artifact(tmp_path):
     result = runner.invoke(app, ["scan-code", str(source), "--out", str(report)])
     assert result.exit_code != 0
     assert not report.exists()
+
+
+def test_cli_never_overwrites_existing_report(tmp_path):
+    source = tmp_path / "source.py"
+    source.write_text("x = 1", encoding="utf-8")
+    report = tmp_path / "report.json"
+    report.write_text("preserve this", encoding="utf-8")
+    result = runner.invoke(app, ["scan-code", str(source), "--out", str(report)])
+    assert result.exit_code != 0
+    assert report.read_text(encoding="utf-8") == "preserve this"
+
+
+def test_cli_report_private_mode_on_posix(tmp_path):
+    source = tmp_path / "source.py"
+    source.write_text("x = 1", encoding="utf-8")
+    report = tmp_path / "report.json"
+    result = runner.invoke(app, ["scan-code", str(source), "--out", str(report)])
+    assert result.exit_code == 0, result.output
+    if os.name == "posix":
+        assert stat.S_IMODE(report.stat().st_mode) & 0o077 == 0
+
+
+def test_cli_rejects_nonregular_artifact(tmp_path):
+    result = runner.invoke(app, ["scan-code", str(tmp_path), "--out", str(tmp_path / "report.json")])
+    assert result.exit_code != 0

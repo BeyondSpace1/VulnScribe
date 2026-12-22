@@ -3,7 +3,7 @@
 import re
 
 _HEADER = re.compile(
-    r"(?im)^(\s*(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*:)[^\r\n]*"
+    r"(?im)^([ \t]*(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key)[ \t]*:)[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*"
 )
 _ASSIGNMENT = re.compile(
     r"""(?i)(\b(?:password|passwd|api[_-]?key|access[_-]?token|secret)\b["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"""

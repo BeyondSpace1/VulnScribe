@@ -1,9 +1,10 @@
 """Shared analysis use case for local API and CLI."""
 
+from collections import Counter
 from threading import BoundedSemaphore
 
 from vulnscribe.core import ScannerRegistry, code_target, http_target
-from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult
+from vulnscribe.models import CodeScanRequest, HttpScanRequest, ScanResult, Severity
 from vulnscribe.security.redaction import redact_evidence
 
 
@@ -37,8 +38,23 @@ class ScanService:
 
 
 def protect_result(result: ScanResult, *, origin):
-    findings = [
-        finding.model_copy(update={"evidence": redact_evidence(finding.evidence)})
-        for finding in result.findings
-    ]
-    return result.model_copy(update={"origin": origin, "findings": findings})
+    findings = []
+    for finding in result.findings:
+        evidence = redact_evidence(finding.evidence)
+        if finding.rule_id == "VS-PY-004":
+            evidence = "Credential-like assignment detected; value withheld."
+        updates = {"evidence": evidence}
+        if origin == "client_supplied":
+            updates.update(
+                validation_status="needs_review",
+                cvss_version=None,
+                cvss_score=None,
+                cvss_vector=None,
+            )
+        findings.append(finding.model_copy(update=updates))
+    counts = Counter(finding.severity.value for finding in findings)
+    return result.model_copy(update={
+        "origin": origin,
+        "findings": findings,
+        "summary": {severity.value: counts[severity.value] for severity in Severity},
+    })
