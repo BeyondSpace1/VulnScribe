@@ -144,6 +144,14 @@
   async function submitScan(url, payload, button) {
     if (state.busy) return;
     state.busy = true;
+    state.result = null;
+    byId("results").classList.add("hidden");
+    byId("findings-list").replaceChildren();
+    byId("summary-grid").replaceChildren();
+    byId("warnings").replaceChildren();
+    byId("result-caption").textContent = "";
+    byId("download-json").disabled = true;
+    byId("download-markdown").disabled = true;
     button.disabled = true;
     setStatus("Scanning supplied input", "Sending text to the local VulnScribe API…", "loading", true);
     try {

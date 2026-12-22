@@ -33,8 +33,20 @@ A status must be supported by a reviewable record or actual check output. Do not
 | VS-010 | Deliver a local browser-based scan and report preview | RELEASED | Local UI supports source/HTTP scans, evidence review, safe DOM rendering, JSON/Markdown downloads, and local-only processing; API/UI tests pass. |
 | VS-011 | Add structured bug reporting and alpha-candidate metadata | RELEASED | GitHub Issue Form warns against sharing secrets; package/API version strings agree; release notes and limitations are documented; Published in `v0.2.0-alpha.1`; see release record. |
 | VS-012 | Publish the `0.2.0-alpha.1` preview | RELEASED | GitHub pre-release and tag verified; verification gaps documented in RELEASES.md. |
-| AUTO-001 | Establish hosted verification and automation policy | IN_PROGRESS | Owner approved Phase 0; require actual CI results before VERIFIED. |
+| AUTO-001 | Establish hosted verification and automation policy | VERIFIED | Merged PR #9; main push run 50787649317 succeeded. |
 | AUTO-002 | Configure required checks and branch protection | PROPOSED | Separate owner approval and settings verification required. |
+
+## Secure Preview (approved Phase 1)
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| VS-013 | Local access and safe validation errors | VERIFIED | Run 50807766593, both Python jobs. |
+| VS-014 | Shared validation and bounded admission | VERIFIED | Commit 61729a44d6491496f467b81e7b9a2528b2242c5b, both jobs passed. |
+| VS-015 | Recognized evidence masking and report origin | VERIFIED | Run 50809714969, both jobs; limited scope, not authenticity or complete redaction. |
+| VS-016 | Documentation and disclosure policy | IMPLEMENTED | Policy files; private reporting channel not verified. |
+| VS-017 | Direct dependency inventory and crypto policy | IMPLEMENTED | Declaration inventory only; resolved SBOM and audit outstanding. |
+| VS-018 | Secure Preview integration and release preparation | VERIFIED | Code candidate passed both Python jobs in run 51035568964; release remains separate. |
+| VS-019 | Secure Preview self-review hardening | VERIFIED | Commit `9e75eb32f1eec963290174214f6e6cbdbb785c69`, run 51035568964: 113 tests per Python version, Ruff, whitespace, wheel build and clean wheel smoke passed. |
 
 ## Working rules
 

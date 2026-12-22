@@ -2,7 +2,7 @@
 
 **Purpose of this file:** preserve the product's intent and make project context usable by both human contributors and coding assistants without relying on private chat history.
 
-**Implementation baseline reviewed:** `ea3bf18a914392b08fa6fb4cbec228a68ca16a09` (merged repository `main` state before this documentation branch). Re-check the repository and this reference when implementation changes.
+**Implementation baseline reviewed:** Secure Preview code candidate PR #10 at `9e75eb32f1eec963290174214f6e6cbdbb785c69` passed both CI jobs in run 51035568964. Publication remains separate.
 
 ## Product intent
 
@@ -22,6 +22,8 @@ The reviewed baseline provides:
 - Candidate findings with rule metadata, evidence, remediation guidance, and human-review warnings.
 
 These claims describe the inspected repository baseline, not a guarantee of accuracy or production readiness. The tests and rule coverage still require systematic verification. Check code and tests before asserting that specific behavior remains current.
+
+The published alpha.1 includes a local browser UI. The approved Secure Preview branch adds shared scan admission, local access checks, safe validation errors, evidence masking and report-origin labels. The self-review increment also adds request and scanner budgets, private CLI output handling and imported report normalization. See OOAD and security notes for limitations.
 
 ## Non-negotiable principles
 

@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from vulnscribe.api.main import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_health_endpoint_returns_service_metadata():
@@ -13,7 +13,7 @@ def test_health_endpoint_returns_service_metadata():
     assert response.json() == {
         "status": "ok",
         "service": "vulnscribe",
-        "version": "0.2.0a1",
+        "version": "0.2.0a2",
     }
 
 

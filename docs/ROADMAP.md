@@ -14,6 +14,13 @@ All milestones below are **PROPOSED** unless explicitly approved in the decision
 
 **Exit evidence:** test output tied to an exact commit; documented scanner coverage and limitations; reviewed regression fixtures. A passing linter alone is not sufficient.
 
+## V0.2.0-alpha.2 — Secure Preview (APPROVED)
+
+Local-only security boundaries, shared validation, bounded admission, evidence
+protection, origin classification, documentation governance and dependency/crypto
+policy. Exit requires verified integration and documented limitations. Publication
+requires separate owner approval. Existing later milestone proposals remain unchanged.
+
 ## V0.2 — Trustworthy analysis (PROPOSED)
 
 **Intent:** improve evidence quality and calibrate detection behavior.

@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from vulnscribe.api.main import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_local_web_interface_returns_html_and_security_headers():
@@ -59,3 +59,12 @@ def test_markdown_export_rejects_malformed_scan_result():
     )
 
     assert response.status_code == 422
+
+
+def test_new_scan_clears_previous_result_before_request():
+    script = client.get("/static/app.js").text
+    start = script.index("async function submitScan")
+    fetch = script.index("await fetch(url", start)
+    assert "state.result = null;" in script[start:fetch]
+    assert 'byId("download-json").disabled = true;' in script[start:fetch]
+    assert 'byId("download-markdown").disabled = true;' in script[start:fetch]

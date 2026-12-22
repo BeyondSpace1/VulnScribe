@@ -15,3 +15,36 @@ All source text, filenames, HTTP exchanges, repository contents, and future scan
 
 ## Reporting discipline
 Severity is an estimate based on rule metadata. Confidence is separate from severity. A finding is not confirmed until reviewed. CVSS is not assigned automatically in this MVP. Do not claim exploitation from static pattern matches.
+
+## Local preview controls
+
+The Secure Preview branch implements local authority/origin checks, generic request
+validation errors, bounded request/file inputs, shared scan admission and best-effort
+evidence masking. Imported report origin is explicitly untrusted. These controls
+passed hosted verification at commit 7e5f44db941cbad4d454f3ad4edb8978647061b6, run 50809714969.
+Bind to loopback. These controls do not authenticate local callers, enforce hard
+execution deadlines or guarantee confidentiality. Review all report fields before
+sharing. See the root SECURITY.md for disclosure guidance.
+
+
+## Self-review hardening
+
+Local API documentation is available as a JSON schema; remote-asset interactive
+documentation is disabled. HTTP requests are subject to eight in-flight slots
+per application instance, a 10-second body-receive budget, strict JSON content
+type for API POSTs and framing checks. Scanner work is bounded by source-line,
+AST traversal and candidate-count budgets; limit errors do not return partial
+reports. CLI reports use exclusive creation and owner-only POSIX file modes.
+Imported report counts are derived from findings and validation status is reset.
+Recognized credential-rule evidence is withheld. These are defense-in-depth
+controls, not authentication, comprehensive redaction or a sandbox. Use an
+access-controlled output directory; Windows ACLs remain deployment-specific.
+Container defaults include memory and PID limits in Compose; standalone Docker
+requires equivalent operator configuration. Never publish the service's port
+on a non-loopback address. Do not place untrusted peers on its Docker network.
+
+The browser clears the previous in-memory result when a new scan begins to
+avoid stale-result export after a failed scan. Browser automation is still pending.
+
+CLI defaults and documented examples use the ignored reports directory to reduce
+accidental source-control inclusion. Ignore rules are not access controls.

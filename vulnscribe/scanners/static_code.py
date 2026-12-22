@@ -5,6 +5,14 @@ from typing import ClassVar
 
 from vulnscribe.models import Finding, InputType, ScanTarget, Severity
 from vulnscribe.scanners.base import BaseScanner
+from vulnscribe.security.limits import (
+    MAX_AST_NODES,
+    MAX_FINDINGS,
+    MAX_LINE_LENGTH,
+    MAX_QUERY_NODES,
+    MAX_SOURCE_LINES,
+    AnalysisLimitError,
+)
 
 
 class StaticCodeScanner(BaseScanner):
@@ -101,14 +109,29 @@ class StaticCodeScanner(BaseScanner):
 
         source = target.source
         source_lines = source.splitlines()
-        findings = []
+        if len(source_lines) > MAX_SOURCE_LINES or any(
+            len(line) > MAX_LINE_LENGTH for line in source_lines
+        ):
+            raise AnalysisLimitError("Source exceeds analysis limits")
+
+        findings: list[Finding] = []
+
+        def add_finding(finding: Finding) -> None:
+            if len(findings) >= MAX_FINDINGS:
+                raise AnalysisLimitError("Too many candidate findings")
+            findings.append(finding)
 
         tree = None
+        query_budget = MAX_QUERY_NODES
         if language == "python":
             try:
                 tree = ast.parse(source)
             except SyntaxError:
                 tree = None
+            except (RecursionError, ValueError) as exc:
+                raise AnalysisLimitError("Source exceeds parser limits") from exc
+            if tree is not None and sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
+                raise AnalysisLimitError("Source exceeds parser limits")
 
         for rule in self.RULES:
             if language not in rule["langs"]:
@@ -134,7 +157,7 @@ class StaticCodeScanner(BaseScanner):
                     ).strip()[:500]
 
                     cwe_num = rule["cwe"].split("-")[-1]
-                    findings.append(
+                    add_finding(
                         Finding(
                             rule_id=rule["id"],
                             title=rule["title"],
@@ -194,7 +217,7 @@ class StaticCodeScanner(BaseScanner):
                     ).strip()[:500]
 
                     cwe_num = rule["cwe"].split("-")[-1]
-                    findings.append(Finding(
+                    add_finding(Finding(
                         rule_id=rule["id"],
                         title=rule["title"],
                         description=rule["desc"],
@@ -233,9 +256,15 @@ class StaticCodeScanner(BaseScanner):
                         continue
 
                     query = node.args[0]
+                    query_nodes = []
+                    for child in ast.walk(query):
+                        query_budget -= 1
+                        if query_budget < 0:
+                            raise AnalysisLimitError("Source exceeds query analysis limits")
+                        query_nodes.append(child)
                     string_constants = [
                         child.value
-                        for child in ast.walk(query)
+                        for child in query_nodes
                         if isinstance(child, ast.Constant)
                         and isinstance(child.value, str)
                     ]
@@ -256,7 +285,7 @@ class StaticCodeScanner(BaseScanner):
                             and isinstance(child.func, ast.Attribute)
                             and child.func.attr == "format"
                         )
-                        for child in ast.walk(query)
+                        for child in query_nodes
                     )
 
                     if not (has_sql_keyword and is_dynamic):
@@ -269,7 +298,7 @@ class StaticCodeScanner(BaseScanner):
                     ).strip()[:500]
 
                     cwe_num = rule["cwe"].split("-")[-1]
-                    findings.append(Finding(
+                    add_finding(Finding(
                         rule_id=rule["id"],
                         title=rule["title"],
                         description=rule["desc"],
@@ -295,7 +324,7 @@ class StaticCodeScanner(BaseScanner):
                     continue
 
                 cwe_num = rule["cwe"].split("-")[-1]
-                findings.append(Finding(
+                add_finding(Finding(
                     rule_id=rule["id"],
                     title=rule["title"],
                     description=rule["desc"],
