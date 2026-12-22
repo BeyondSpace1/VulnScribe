@@ -27,8 +27,10 @@ Successful audits produce a resolved inventory, a CycloneDX SBOM verified
 against it and the run context. These public-package artifacts are retained for
 seven days. Never upload private reports, customer inputs, credentials or
 confidential assessments; a public repository's Actions artifacts are not a
-confidential store. Failed audit results are not uploaded. Review a failed audit
-locally in an authorized ephemeral environment before disclosing details.
+confidential store. Failed audit results are not uploaded. A failure diagnostic lists affected
+public package/version pairs only; it does not disclose advisory descriptions,
+exploit details or private artifacts. Review the advisory details in an
+authorized environment before disclosing them.
 The workflow has only read repository permissions; no secrets, privileged PR
 trigger or automatic remediation is used. Action revisions and the audit tool
 are pinned. Review automated dependency PRs; never auto-merge them.
@@ -66,3 +68,7 @@ not by itself prove that alerts, security updates or private reporting are enabl
 Initial audit evidence (run 51045002064): both runtime jobs passed; development
 and optional PDF jobs failed closed on advisory findings. Upstream dependency
 constraints were updated, and exact-head re-verification is required.
+
+The updated constraints cleared both development jobs in run 51046120523;
+the optional PDF jobs remain blocked by a remaining advisory. Do not merge
+until all scopes pass without ignores.

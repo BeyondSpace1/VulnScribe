@@ -1,6 +1,6 @@
 import pytest
 
-from scripts.security_inventory import inventory, verify_sbom
+from scripts.security_inventory import affected_packages, inventory, verify_sbom
 
 
 def test_inventory_excludes_only_first_party_and_sorts_normalized_names():
@@ -36,3 +36,15 @@ def test_sbom_requires_all_resolved_dependencies():
     sbom["vulnerabilities"] = [{"id": "SYNTHETIC-ADVISORY"}]
     with pytest.raises(ValueError):
         verify_sbom(["alpha==1.0"], sbom)
+
+
+def test_failed_audit_diagnostic_excludes_advisory_details():
+    sbom = {
+        "components": [{"bom-ref": "one", "name": "Public_Package", "version": "1.0"}],
+        "vulnerabilities": [{
+            "id": "SYNTHETIC-SECRET",
+            "description": "Private details",
+            "affects": [{"ref": "one"}, {"ref": "one"}],
+        }],
+    }
+    assert affected_packages(sbom) == ["public-package==1.0"]

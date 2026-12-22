@@ -57,11 +57,17 @@ jobs:
           python -m venv "$RUNNER_TEMP/auditor"
           "$RUNNER_TEMP/auditor/bin/python" -m pip install 'pip-audit==2.10.1'
       - name: Audit known vulnerabilities and create CycloneDX SBOM
+        id: advisory
         run: |
           "$RUNNER_TEMP/auditor/bin/python" -m pip_audit \
             --strict --no-deps --disable-pip --progress-spinner off \
             --requirement "$RUNNER_TEMP/security-evidence/resolved.txt" \
             --format cyclonedx-json --output "$RUNNER_TEMP/security-evidence/sbom.json"
+      - name: Summarize affected public package versions on failure
+        if: failure() && steps.advisory.outcome == 'failure'
+        run: |
+          python scripts/security_inventory.py "$RUNNER_TEMP/security-evidence/resolved.txt" \
+            --failed-sbom "$RUNNER_TEMP/security-evidence/sbom.json"
       - name: Verify SBOM against inventory
         run: |
           python scripts/security_inventory.py "$RUNNER_TEMP/security-evidence/resolved.txt" \

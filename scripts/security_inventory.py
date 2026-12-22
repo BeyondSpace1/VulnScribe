@@ -53,11 +53,33 @@ def verify_sbom(requirements: list[str], sbom: dict) -> None:
         raise ValueError("SBOM contains known vulnerabilities")
 
 
+def affected_packages(sbom: dict) -> list[str]:
+    """Return only public resolved package/version pairs, never advisory details."""
+    components = {
+        component["bom-ref"]: package_pair(component["name"], component["version"])
+        for component in sbom.get("components", [])
+    }
+    affected = set()
+    for vulnerability in sbom.get("vulnerabilities", []):
+        for target in vulnerability.get("affects", []):
+            if target.get("ref") in components:
+                affected.add(components[target["ref"]])
+    return [f"{name}=={version}" for name, version in sorted(affected)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("requirements", type=Path)
     parser.add_argument("--verify-sbom", type=Path)
+    parser.add_argument("--failed-sbom", type=Path)
     args = parser.parse_args()
+    if args.failed_sbom is not None:
+        if not args.failed_sbom.is_file():
+            print("Audit evidence unavailable; review the audit step failure")
+            return
+        result = json.loads(args.failed_sbom.read_text(encoding="utf-8"))
+        print("Affected public distributions: " + ", ".join(affected_packages(result)))
+        return
     if args.verify_sbom is not None:
         verify_sbom(
             args.requirements.read_text(encoding="utf-8").splitlines(),
