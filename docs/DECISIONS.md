@@ -124,3 +124,12 @@ approved current scope; future deployment audience remains unresolved.
 **D-010 — APPROVED:** Owner authorized self-security review, scoped fixes,
 committing and merging after verification. Publication remains separate.
 Maintain the existing passive, local-only product boundary.
+
+
+## Phase 1.1 — 2026-12-22
+
+**D-011 — APPROVED:** Owner approved Secure Development Lifecycle work:
+repository protection, dependency auditing, confidential documentation and
+continuous self-review. Owner separately authorized main protection and
+private vulnerability reporting where available, and merge after required
+checks pass. No release or deployment approval was given.

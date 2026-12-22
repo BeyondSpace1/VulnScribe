@@ -23,3 +23,13 @@ SBOM or vulnerability audit. Transitive versions vary with platform and resoluti
 Next steps: reviewed lock/constraints per supported environment, resolved CycloneDX
 or SPDX SBOM, advisory review, license review and build provenance. Do not claim
 reproducible builds or absence of vulnerable dependencies until verified.
+
+
+## Phase 1.1 dependency security
+
+The dependency-security workflow resolves separate runtime, development and
+PDF environments on Linux for both Python versions. It checks known advisory
+data without re-resolving exact installed versions, then validates and retains
+a CycloneDX inventory for successful jobs. This is not a lockfile, a license
+audit or a comprehensive supply-chain security assessment. See
+SECURE_DEVELOPMENT.md for scope, evidence and remaining gaps.

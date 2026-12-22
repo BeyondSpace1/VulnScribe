@@ -1,0 +1,84 @@
+name: Dependency security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '25 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependency audit (Python ${{ matrix.python }}, ${{ matrix.scope }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+        scope: [runtime, development, pdf]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Resolve isolated environment
+        env:
+          AUDIT_SCOPE: ${{ matrix.scope }}
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-target"
+          target="$RUNNER_TEMP/audit-target/bin/python"
+          "$target" -m pip install --upgrade pip setuptools wheel
+          case "$AUDIT_SCOPE" in
+            runtime) "$target" -m pip install . ;;
+            development) "$target" -m pip install '.[dev]' build ;;
+            pdf) "$target" -m pip install '.[pdf]' ;;
+            *) exit 1 ;;
+          esac
+          "$target" -m pip check
+      - name: Inventory resolved distributions
+        run: |
+          mkdir -p "$RUNNER_TEMP/security-evidence"
+          "$RUNNER_TEMP/audit-target/bin/python" scripts/security_inventory.py \
+            "$RUNNER_TEMP/security-evidence/resolved.txt"
+      - name: Install isolated audit tool
+        run: |
+          python -m venv "$RUNNER_TEMP/auditor"
+          "$RUNNER_TEMP/auditor/bin/python" -m pip install 'pip-audit==2.10.1'
+      - name: Audit known vulnerabilities and create CycloneDX SBOM
+        run: |
+          "$RUNNER_TEMP/auditor/bin/python" -m pip_audit \
+            --strict --no-deps --disable-pip --progress-spinner off \
+            --requirement "$RUNNER_TEMP/security-evidence/resolved.txt" \
+            --format cyclonedx-json --output "$RUNNER_TEMP/security-evidence/sbom.json"
+      - name: Verify SBOM against inventory
+        run: |
+          python scripts/security_inventory.py "$RUNNER_TEMP/security-evidence/resolved.txt" \
+            --verify-sbom "$RUNNER_TEMP/security-evidence/sbom.json"
+      - name: Record audit context
+        env:
+          AUDIT_SCOPE: ${{ matrix.scope }}
+          AUDIT_PYTHON: ${{ matrix.python }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf 'tested_commit=%s\npr_head=%s\npython=%s\nscope=%s\nauditor=pip-audit==2.10.1\n' \
+            "$GITHUB_SHA" "$PR_HEAD" "$AUDIT_PYTHON" "$AUDIT_SCOPE" \
+            > "$RUNNER_TEMP/security-evidence/context.txt"
+      - name: Upload successful audit evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-security-py${{ matrix.python }}-${{ matrix.scope }}
+          path: ${{ runner.temp }}/security-evidence/
+          if-no-files-found: error
+          retention-days: 7
