@@ -62,3 +62,7 @@ and private vulnerability reporting using the live GitHub settings. Record
 their confirmed status separately. Do not submit a test advisory or a
 real vulnerability publicly. Dependabot version-update configuration does
 not by itself prove that alerts, security updates or private reporting are enabled.
+
+Initial audit evidence (run 51045002064): both runtime jobs passed; development
+and optional PDF jobs failed closed on advisory findings. Upstream dependency
+constraints were updated, and exact-head re-verification is required.

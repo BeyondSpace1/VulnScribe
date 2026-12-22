@@ -52,7 +52,7 @@ A status must be supported by a reviewable record or actual check output. Do not
 
 | ID | Task | Status | Acceptance evidence |
 |---|---|---|---|
-| SEC-001 | Dependency security workflow and resolved SBOM | IMPLEMENTED | Six independent Linux jobs; actual audit and artifact evidence pending. |
+| SEC-001 | Dependency security workflow and resolved SBOM | IMPLEMENTED | Initial runtime jobs passed; development and PDF audits blocked integration. Dependency updates under re-verification. |
 | SEC-002 | Automated dependency update configuration | IMPLEMENTED | Dependabot file; activation on main and actual behavior not yet verified. |
 | SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
 | SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
