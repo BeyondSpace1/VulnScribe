@@ -57,7 +57,7 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
 | SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
 | SEC-006 | Replace optional PDF dependency stack | VERIFIED | Main runs 51894448036 and 51894448105: 128 tests per Python version, independent PDF reader and wheel smoke, six clean audits. |
-| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | Phase 1.2 begins with wheel lock candidates and offline replay; committed reviewed locks and native/container analysis remain open. |
+| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. Committed Linux locks and enforcement under verification; native/container analysis remains open. |
 
 ## Working rules
 

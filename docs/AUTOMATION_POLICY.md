@@ -6,7 +6,7 @@ Routine authorized work: inspect repository and CI evidence; implement approved 
 
 Explicit approval remains required for merges, releases, security-setting changes, secret access, destructive operations, history rewriting, public deployment, material scope changes, and CI changes beyond the approved verification baseline. Dependency installation is authorized only in ephemeral CI for approved verification and dependency-security workflows; local environments are not modified.
 
-CI uses read-only repository permissions, ephemeral hosted runners, pinned action revisions, no repository secrets, no privileged pull_request_target trigger, and bounded job duration. Treat PR content and logs as untrusted. Review action pins and dependencies before upgrades. Dependency resolution is not yet locked or reproducible.
+CI uses read-only repository permissions, ephemeral hosted runners, pinned action revisions, no repository secrets, no privileged pull_request_target trigger, and bounded job duration. Treat PR content and logs as untrusted. Review action pins and dependencies before upgrades. Phase 1.2 introduces reviewed Linux CI wheel locks; exact-head enforcement verification is required. Non-CI installs and native/build bootstrap components are not locked or proven reproducible.
 
 Verification baseline: pytest, Ruff, PR whitespace, wheel build, clean wheel install, packaged assets/version checks and CLI help on Python 3.11 and 3.12. Phase 1.1 adds the separately approved dependency-security workflow, periodic known-advisory checks and resolved SBOM artifacts. Browser automation, fuzzing and attestations remain follow-up proposals. No check is verified until actual run evidence is available.
 

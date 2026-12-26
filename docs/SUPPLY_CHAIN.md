@@ -29,3 +29,34 @@ the update process (including Dependabot and intentional regeneration). Then
 address build tools, container base provenance, signed releases, attestation
 verification and cryptographic agility. No signing keys generated or released,
 no public deployment, no private reports stored here.
+
+## Increment 2: Enforced reviewed Linux locks (2026-12-26)
+
+Owner approved merging PR #15 and proceeding with enforced reviewed locks.
+PR #15 main merge: ae1886c771b1eee99e97bfb21d6a3ff02c1eceb1. Six candidates
+were retrieved from dependency run 51898788061 at PR head
+8731dbddbef06603b0522ab8aaf6fc798da187ca, merge-test revision
+932641c13f0393d42765c4ce0b06fec143d5ddd7. Each matched its resolved inventory
+and advisory-clean CycloneDX SBOM. Shared versions/hashes agree across scopes
+within each Python version; both versions have the same package versions.
+Commit these six Linux x86-64 wheel locks, retaining distinct Python scopes
+where compiled wheel hashes differ. This is a review of the audit evidence
+and lock consistency, not a full upstream code or publisher review.
+
+The existing eight Python CI jobs now install third-party wheels with exact
+versions, mandatory SHA-256 hashes, no dependency re-resolution and no source
+packages. First-party install uses no index or dependency installation and no build isolation;
+verify requested extras and active dependency closure from installed metadata,
+installed inventory and pip check, including clean core/PDF wheel smoke. Audit
+jobs re-download only hash-matching wheels, compare the candidate to the checked-in
+lock, and replay offline. Build backend, pip and wheel are included in the locks;
+bootstrap interpreter/pip, separate auditor environment, native libraries,
+container images, Windows/macOS and public pip installs are not covered.
+Verification of the new enforcement is pending exact-head CI.
+
+Update policy: review Dependabot proposals independently; regenerate affected
+platform/scope locks in ephemeral CI, re-audit and review exact version/hash
+diffs, then commit them in the same PR. Do not use unreviewed automatic lock
+updates or bypass a failed hash, missing wheel, advisory or test gate. Direct
+requirement upgrades that remain compatible with existing pinned packages may
+not change the lock until an intentional update is reviewed. No release yet.
