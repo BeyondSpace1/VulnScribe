@@ -57,7 +57,13 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
 | SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
 | SEC-006 | Replace optional PDF dependency stack | VERIFIED | Main runs 51894448036 and 51894448105: 128 tests per Python version, independent PDF reader and wheel smoke, six clean audits. |
-| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. Committed Linux locks and enforcement under verification; native/container analysis remains open. |
+| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. PR #16 merged at f0b7d78e0456afc5aebb2ec9b4ce1cf949b20fe3: main runs 51921530338 and 51921530388 passed all eight gates. Linux CI wheel lock enforcement verified; native/container analysis remains open. |
+
+## Phase 1.3 — Artifact provenance
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-007 | Keyless candidate wheel provenance and signature verification | IN_PROGRESS | PR read-only candidate inspection, protected-main signing and independent exact-commit verification; modified wheel must fail. No release authorization. See docs/PROVENANCE.md. |
 
 ## Working rules
 
