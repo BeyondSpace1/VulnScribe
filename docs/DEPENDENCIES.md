@@ -41,3 +41,10 @@ third-party dependencies; Pillow and WeasyPrint must be absent in the isolated P
 scope. Poppler's pdftotext is used only on synthetic CI fixtures for independent
 readability validation; its native/OS dependency chain is outside pip-audit scope.
 Re-audit all scopes; constraint changes alone do not establish remediation.
+
+## Reviewed Linux CI wheel locks
+
+See `locks/` and SUPPLY_CHAIN.md for the six version- and SHA-256-pinned
+scope files. CI enforcement is under verification; other platforms and
+user installation remain unlocked. Package version ranges in pyproject.toml
+continue to describe compatibility, not an enforced install lock.

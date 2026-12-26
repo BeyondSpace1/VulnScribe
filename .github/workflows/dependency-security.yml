@@ -33,19 +33,20 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: ${{ matrix.python }}
-      - name: Resolve isolated environment
+      - name: Install reviewed locked dependencies
         env:
           AUDIT_SCOPE: ${{ matrix.scope }}
+          LOCK_PYTHON: ${{ matrix.python }}
         run: |
-          python -m venv "$RUNNER_TEMP/audit-target"
+          lock="locks/linux-py${LOCK_PYTHON}-${AUDIT_SCOPE}.txt"
+          python -m scripts.lock_enforcement validate "$lock"
+          python -m venv --without-pip "$RUNNER_TEMP/audit-target"
           target="$RUNNER_TEMP/audit-target/bin/python"
-          "$target" -m pip install --upgrade pip setuptools wheel
-          case "$AUDIT_SCOPE" in
-            runtime) "$target" -m pip install . ;;
-            development) "$target" -m pip install '.[dev]' build ;;
-            pdf) "$target" -m pip install '.[pdf]' ;;
-            *) exit 1 ;;
-          esac
+          python -m pip --python "$RUNNER_TEMP/audit-target" install --no-deps \
+            --require-hashes --only-binary=:all: --requirement "$lock"
+          "$target" -m scripts.lock_enforcement verify "$lock"
+          "$target" -m pip install --no-index --no-deps --no-build-isolation .
+          "$target" -m scripts.lock_enforcement verify-app "$lock" --scope "$AUDIT_SCOPE"
           "$target" -m pip check
           if [ "$AUDIT_SCOPE" = pdf ]; then
             "$target" -c 'from importlib.metadata import distributions; names = {d.metadata["Name"].lower() for d in distributions()}; assert "pydyf" in names; assert not {"pillow", "weasyprint"} & names'
@@ -75,17 +76,22 @@ jobs:
         run: |
           python scripts/security_inventory.py "$RUNNER_TEMP/security-evidence/resolved.txt" \
             --verify-sbom "$RUNNER_TEMP/security-evidence/sbom.json"
-      - name: Generate candidate wheel lock and replay offline
+      - name: Verify reviewed wheel lock and replay offline
+        env:
+          AUDIT_SCOPE: ${{ matrix.scope }}
+          LOCK_PYTHON: ${{ matrix.python }}
         run: |
           target="$RUNNER_TEMP/audit-target/bin/python"
           evidence="$RUNNER_TEMP/security-evidence"
           wheelhouse="$RUNNER_TEMP/audited-wheels"
           replay="$RUNNER_TEMP/audit-replay"
+          lock="locks/linux-py${LOCK_PYTHON}-${AUDIT_SCOPE}.txt"
           mkdir -p "$wheelhouse"
           "$target" -m pip download --no-deps --only-binary=:all: --no-cache-dir \
-            --dest "$wheelhouse" --requirement "$evidence/resolved.txt"
+            --require-hashes --dest "$wheelhouse" --requirement "$lock"
           python -m scripts.dependency_lock "$evidence/resolved.txt" generate \
             "$wheelhouse" "$evidence/candidate-lock.txt"
+          cmp "$lock" "$evidence/candidate-lock.txt"
           python -m venv --without-pip "$replay"
           "$target" -m pip --python "$replay" install --ignore-installed --no-deps \
             --no-index --find-links "$wheelhouse" --require-hashes --only-binary=:all: \
