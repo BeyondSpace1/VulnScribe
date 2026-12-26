@@ -78,3 +78,9 @@ References:
 - https://cli.github.com/manual/gh_attestation_verify
 
 Phase 1.3A: the primary wheel changes to CPython 3.14.11; the actual build runtime inventory is checked before signing. See docs/RUNTIME_SECURITY.md for the native OpenSSL blocker. No signing until the native gate passes and no candidate promotion without verified native provenance and security review.
+
+Phase 1.3B: the native gate additionally binds the primary build's observed
+runtime fingerprint to the same wheel digest and workflow run, attempt and
+checkout revision. No runtime fingerprint is approved yet. This is CI
+runtime identity evidence, not a signed native SBOM or independent runtime
+publisher attestation. See docs/RUNTIME_SECURITY.md for the approval process.
