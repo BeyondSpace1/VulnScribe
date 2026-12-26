@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.runtime_baseline import BASELINES, validate
+from scripts.runtime_baseline import BASELINES, validate, validate_native
 
 
 @pytest.mark.parametrize("branch,version", BASELINES.items())
@@ -28,3 +28,19 @@ def test_reject_unreviewed_runtime(overrides):
     }
     with pytest.raises(ValueError):
         validate(**(metadata | overrides))
+
+@pytest.mark.parametrize("openssl,expat_version", [
+    ("OpenSSL 3.5.5 27 Jan 2026", "expat_2.11.0"),
+    ("OpenSSL 3.5.10", "expat_2.11.0"),
+    ("OpenSSL 3.5.11", "expat_2.9.0"),
+    ("LibreSSL 3.5.11", "expat_2.11.0"),
+    ("OpenSSL 4.0.0", "expat_2.11.0"),
+])
+def test_reject_unreviewed_native_versions(openssl, expat_version):
+    with pytest.raises(ValueError):
+        validate_native(openssl, expat_version)
+
+
+def test_upstream_native_floor():
+    # Synthetic policy test, not evidence that these releases are available.
+    validate_native("OpenSSL 3.5.11", "expat_2.11.0")
