@@ -3,6 +3,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from scripts import dependency_lock
 from scripts.dependency_lock import candidate_lock, parse_pairs, verify_replay
 
 
@@ -76,3 +77,17 @@ def test_replay_requires_exact_inventory():
                    [("example", "1.0"), ("Example", "1.0")]):
         with pytest.raises(ValueError):
             verify_replay(expected, actual)
+
+def test_replay_metadata_excludes_source_checkout(tmp_path, monkeypatch):
+    purelib = tmp_path / "site-packages"
+    metadata = purelib / "Example-1.0.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "METADATA").write_text("Name: Example\nVersion: 1.0\n")
+    ambient = tmp_path / "VulnScribe.egg-info"
+    ambient.mkdir()
+    (ambient / "PKG-INFO").write_text("Name: VulnScribe\nVersion: 0.2.0a2\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(dependency_lock.sysconfig, "get_paths", lambda: {
+        "purelib": str(purelib), "platlib": str(purelib),
+    })
+    verify_replay({"example": "1.0"}, dependency_lock.installed_packages())

@@ -91,7 +91,8 @@ jobs:
             --no-index --find-links "$wheelhouse" --require-hashes --only-binary=:all: \
             --requirement "$evidence/candidate-lock.txt"
           "$replay/bin/python" -m scripts.dependency_lock "$evidence/resolved.txt" verify-replay
-          "$replay/bin/python" -m pip check
+          cd "$RUNNER_TEMP"
+          "$replay/bin/python" -I -m pip check
       - name: Record audit context
         env:
           AUDIT_SCOPE: ${{ matrix.scope }}

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import sysconfig
 from email.parser import BytesParser
 from importlib.metadata import distributions
 from pathlib import Path
@@ -60,7 +61,19 @@ def verify_replay(expected: dict[str, str], packages) -> None:
             raise ValueError("Duplicate replay distribution")
         actual[name] = version
     if not expected or actual != expected:
-        raise ValueError("Replay inventory does not match audited inventory")
+        missing = sorted(f"{name}=={version}" for name, version in expected.items()
+                         if actual.get(name) != version)
+        unexpected = sorted(f"{name}=={version}" for name, version in actual.items()
+                            if expected.get(name) != version)
+        raise ValueError(f"Replay inventory mismatch: missing={missing}; unexpected={unexpected}")
+
+
+def installed_packages():
+    # Inspect only the replay interpreter's actual install directories. Running
+    # a module from a checkout can expose source-tree egg-info via sys.path.
+    paths = sysconfig.get_paths()
+    locations = sorted({paths["purelib"], paths["platlib"]})
+    return ((item.metadata["Name"], item.version) for item in distributions(path=locations))
 
 
 def main() -> None:
@@ -78,7 +91,7 @@ def main() -> None:
         args.output.write_text("\n".join(lock) + "\n", encoding="utf-8")
         print(f"Candidate SHA-256 wheel lock generated for {len(lock)} dependencies")
     else:
-        verify_replay(expected, ((d.metadata["Name"], d.version) for d in distributions()))
+        verify_replay(expected, installed_packages())
         print("Offline hash-checked replay inventory verified")
 
 
