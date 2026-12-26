@@ -1,0 +1,127 @@
+name: Isolated OpenSSL backport evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/openssl-backport-evaluation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Experimental OpenSSL source backport (never a release)
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/keyless-build-provenance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.11'
+      - name: Authenticate signed OpenSSL 3.5.10 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/openssl-research"
+          mkdir -p "$work/gnupg"
+          cd "$work"
+          export GNUPGHOME="$work/gnupg"
+          base=https://github.com/openssl/openssl/releases/download/openssl-3.5.10
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' \
+              --proto-redir '=https' --tlsv1.2 --retry 3 --max-time 180 "$@"
+          }
+          fetch "$base/openssl-3.5.10.tar.gz" -o openssl-3.5.10.tar.gz
+          fetch "$base/openssl-3.5.10.tar.gz.asc" -o openssl-3.5.10.tar.gz.asc
+          fetch "$base/openssl-3.5.10.tar.gz.sha256" -o openssl-3.5.10.tar.gz.sha256
+          fetch https://www.openssl-library.org/source/pubkeys.asc -o pubkeys.asc
+          expected=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+          test "$(awk 'NR==1 {print $1}' openssl-3.5.10.tar.gz.sha256)" = "$expected"
+          printf '%s  %s\n' "$expected" openssl-3.5.10.tar.gz | sha256sum --check --strict
+          gpg --batch --import pubkeys.asc
+          gpg --batch --no-auto-key-retrieve --status-fd 1 \
+            --verify openssl-3.5.10.tar.gz.asc openssl-3.5.10.tar.gz > gpg.status
+          awk '$1=="[GNUPG:]" && $2=="VALIDSIG" && $NF=="B146647E45A7B33947AB226B2A2C87D161692D40" {ok=1} END {exit !ok}' gpg.status
+          echo 'Verified the published release against the official primary signing key.'
+          tar -xzf openssl-3.5.10.tar.gz
+      - name: Apply only the two advisory-linked upstream fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/openssl-research"
+          git init --bare "$work/upstream.git"
+          source="$work/openssl-3.5.10"
+          # Exact Git objects linked by the official 2026-12-22 advisory.
+          # No local changes to version strings or security baselines.
+          for commit in 7b8b76968ed09e0d9b9e4a920f269c4b639953f9 efa1372d949a1ceb61063aa4cd9fb89caeca1257; do
+            git -C "$work/upstream.git" -c fetch.fsckObjects=true fetch --no-tags --depth=2 \
+              https://github.com/openssl/openssl.git "$commit"
+            test "$(git -C "$work/upstream.git" rev-parse FETCH_HEAD)" = "$commit"
+            git -C "$work/upstream.git" diff --binary --full-index "$commit^" "$commit" > "$work/$commit.patch"
+            # The unreleased CHANGES.md entry is documentation only; preserve the
+            # signed release version and apply the code and upstream tests exactly.
+            (cd "$source"; git apply --check --exclude=CHANGES.md "$work/$commit.patch"
+              git apply --exclude=CHANGES.md "$work/$commit.patch")
+            echo "Applied advisory-linked Git object: $commit"
+          done
+      - name: Build and test OpenSSL without changing system libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/openssl-research"
+          cd "$work/openssl-3.5.10"
+          ./Configure linux-x86_64 shared --prefix="$work/prefix" \
+            --openssldir="$work/prefix/ssl" --libdir=lib
+          make -j2
+          make test
+          make install_sw
+      - name: Install existing hash-locked verification dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          dev=locks/linux-py3.14-development.txt
+          pdf=locks/linux-py3.14-pdf.txt
+          python -m scripts.lock_enforcement validate "$dev" "$pdf"
+          python -m venv --without-pip "$RUNNER_TEMP/backport-env"
+          python -m pip --python "$RUNNER_TEMP/backport-env" install --no-deps \
+            --require-hashes --only-binary=:all: -r "$dev" -r "$pdf"
+          target="$RUNNER_TEMP/backport-env/bin/python"
+          "$target" -m scripts.lock_enforcement verify "$dev" "$pdf"
+          "$target" -m pip install --no-index --no-deps --no-build-isolation .
+          "$target" -m scripts.lock_enforcement verify-app "$dev" "$pdf" --scope combined
+          "$target" -m pip check
+      - name: Verify actual Python linkage before running regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/openssl-research"
+          export LD_LIBRARY_PATH="$work/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export RESEARCH_LIB="$work/prefix/lib"
+          target="$RUNNER_TEMP/backport-env/bin/python"
+          "$target" - <<'PY'
+          import os
+          import ssl
+          from pathlib import Path
+          from scripts.native_evidence import digest_file, mapped_libraries
+          native = mapped_libraries()
+          directory = Path(os.environ["RESEARCH_LIB"])
+          for name in ("ssl", "crypto"):
+              expected = digest_file(directory / f"lib{name}.so.3")
+              assert native[name] == [expected], f"wrong mapped {name} binary"
+              print(f"Observed {name} SHA-256: {expected}")
+          assert ssl.OPENSSL_VERSION_INFO[:3] == (3, 5, 10), ssl.OPENSSL_VERSION
+          print("Experimental backport runtime:", ssl.OPENSSL_VERSION)
+          PY
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          VULNSCRIBE_REQUIRE_PDF_READER=1 "$target" -m pytest -q
+          "$target" -m ruff check .
+          "$target" -m build --wheel --no-isolation
+          echo 'Experimental backport checks complete; no release, signing, trust-policy approval or binary upload.'
