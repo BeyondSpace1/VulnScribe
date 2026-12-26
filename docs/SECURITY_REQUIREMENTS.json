@@ -199,7 +199,7 @@
         "T-07",
         "T-09"
       ],
-      "baseline": "PR #17 native release blocker remains outside this branch.",
+      "baseline": "PR #17 native release blocker remains outside this branch. Persistent tracker: https://github.com/BeyondSpace1/VulnScribe/issues/19.",
       "acceptance": "All required CI gates plus native source/linkage/advisory proof and approved fingerprint; exact artifact verification; no release otherwise.",
       "phase": "1.3B"
     },
@@ -221,12 +221,12 @@
       "id": "ZT-010",
       "title": "Crypto inventory and versioned policy",
       "profile": "local",
-      "status": "PLANNED",
+      "status": "PARTIAL",
       "threats": [
         "T-08",
         "T-09"
       ],
-      "baseline": "Existing crypto policy is design guidance.",
+      "baseline": "Scoped first-party/CI crypto inventory and read-only runtime observation added; incomplete transitive, native and platform coverage. No policy enforcement.",
       "acceptance": "Inventory algorithms, provider versions, purpose, location, retention and key ownership; reject unknown or disallowed policy selections.",
       "phase": "1.4"
     },
