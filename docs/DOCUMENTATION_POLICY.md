@@ -13,3 +13,10 @@ with implementation, not retrospectively. Use synthetic fixtures. Review diffs
 for confidentiality before pushing; do not include private conversation transcripts.
 A Git branch is not a confidentiality boundary. Hashes establish integrity only
 against trusted references; access controls and review remain necessary.
+
+
+Phase 1.1: use SECURE_DEVELOPMENT.md for the public workflow and acceptance
+gates. Private reporting availability and confidential storage access, retention
+and integrity controls must be verified before private information is placed
+there. Use synthetic records for all public examples and preserve exact run
+references for verification.

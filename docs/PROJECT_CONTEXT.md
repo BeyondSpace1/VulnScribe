@@ -2,7 +2,7 @@
 
 **Purpose of this file:** preserve the product's intent and make project context usable by both human contributors and coding assistants without relying on private chat history.
 
-**Implementation baseline reviewed:** Secure Preview code candidate PR #10 at `9e75eb32f1eec963290174214f6e6cbdbb785c69` passed both CI jobs in run 51035568964. Publication remains separate.
+**Implementation baseline reviewed:** Secure Preview main commit `553dce816ecde9429f8539ab3ffc534d94b50053` passed both CI jobs in run 51036103931. Publication remains separate.
 
 ## Product intent
 

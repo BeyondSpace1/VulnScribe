@@ -21,6 +21,14 @@ protection, origin classification, documentation governance and dependency/crypt
 policy. Exit requires verified integration and documented limitations. Publication
 requires separate owner approval. Existing later milestone proposals remain unchanged.
 
+## Phase 1.1 — Secure Development Lifecycle (APPROVED)
+
+Require repository safeguards, scoped advisory audits, resolved inventory and
+SBOM evidence, dependency-update review and confidentiality-aware documentation.
+Record actual verification results. Hash-locked dependencies, native/container
+audits, confidential storage and hard worker isolation remain follow-up gates
+unless specifically verified. See SECURE_DEVELOPMENT.md.
+
 ## V0.2 — Trustworthy analysis (PROPOSED)
 
 **Intent:** improve evidence quality and calibrate detection behavior.

@@ -48,3 +48,13 @@ avoid stale-result export after a failed scan. Browser automation is still pendi
 
 CLI defaults and documented examples use the ignored reports directory to reduce
 accidental source-control inclusion. Ignore rules are not access controls.
+
+## Optional local PDF output
+
+The optional text-only renderer does not interpret report data as HTML or PDF
+instructions. It uses a standard font and visible escapes for unsupported code
+points, limits report text and page count, and exclusively creates the chosen
+file with POSIX owner-only permissions. Use JSON or Markdown for original
+Unicode evidence. The caller chooses an access-controlled directory; PDF files
+are not encrypted, signed, or guaranteed confidential. PDF is not an API or
+web/CLI export format in this preview.

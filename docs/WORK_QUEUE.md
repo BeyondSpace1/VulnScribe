@@ -34,7 +34,7 @@ A status must be supported by a reviewable record or actual check output. Do not
 | VS-011 | Add structured bug reporting and alpha-candidate metadata | RELEASED | GitHub Issue Form warns against sharing secrets; package/API version strings agree; release notes and limitations are documented; Published in `v0.2.0-alpha.1`; see release record. |
 | VS-012 | Publish the `0.2.0-alpha.1` preview | RELEASED | GitHub pre-release and tag verified; verification gaps documented in RELEASES.md. |
 | AUTO-001 | Establish hosted verification and automation policy | VERIFIED | Merged PR #9; main push run 50787649317 succeeded. |
-| AUTO-002 | Configure required checks and branch protection | PROPOSED | Separate owner approval and settings verification required. |
+| AUTO-002 | Configure required checks and branch protection | APPROVED | Owner authorized settings in Phase 1.1; live settings verification required. |
 
 ## Secure Preview (approved Phase 1)
 
@@ -47,6 +47,17 @@ A status must be supported by a reviewable record or actual check output. Do not
 | VS-017 | Direct dependency inventory and crypto policy | IMPLEMENTED | Declaration inventory only; resolved SBOM and audit outstanding. |
 | VS-018 | Secure Preview integration and release preparation | VERIFIED | Code candidate passed both Python jobs in run 51035568964; release remains separate. |
 | VS-019 | Secure Preview self-review hardening | VERIFIED | Commit `9e75eb32f1eec963290174214f6e6cbdbb785c69`, run 51035568964: 113 tests per Python version, Ruff, whitespace, wheel build and clean wheel smoke passed. |
+
+## Phase 1.1 — Secure Development Lifecycle
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-001 | Dependency security workflow and resolved SBOM | IMPLEMENTED | Initial runtime jobs passed; development and PDF audits blocked integration. Dependency updates under re-verification. |
+| SEC-002 | Automated dependency update configuration | IMPLEMENTED | Dependabot file; activation on main and actual behavior not yet verified. |
+| SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
+| SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
+| SEC-006 | Replace optional PDF dependency stack | IMPLEMENTED | Text-only pydyf adapter; independent reader, security regressions and all audit scopes require exact-head CI evidence. |
+| SEC-005 | Hash-locked dependencies and container/native security audit | APPROVED | Resolve and review per supported platform; not implemented. |
 
 ## Working rules
 

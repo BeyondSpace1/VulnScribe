@@ -41,6 +41,15 @@ For HTTP-response scans, pass `--transport-scheme https` only when the captured 
 
 CLI defaults to the ignored `reports/` directory. CLI output files are created exclusively (choose a new name if one exists). On POSIX, new reports use owner-only permissions; on Windows use an access-controlled directory. Do not store private reports in a shared or synced folder.
 
+## Optional PDF export (Python helper)
+
+Install `pip install '.[pdf]'` in the project environment and call
+`vulnscribe.reporting.to_pdf(result, output_path)` with a local ScanResult and
+an unused output path. The plain-text PDF uses a standard font, visible escapes
+for non-ASCII/control characters and doubled backslashes; preserve JSON or
+Markdown for original evidence. PDF is not exposed by the preview CLI or web UI.
+Review private reports before sharing; PDF output is not encrypted.
+
 ## Preview limitations
 - This is a local preview, not a stable or production-hardened release.
 - Findings are deterministic candidates, not confirmed vulnerabilities or proof of exploitability.
