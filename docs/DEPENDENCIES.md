@@ -10,7 +10,7 @@ Declared direct dependencies from pyproject.toml:
 | Runtime | Typer | >=0.12,<1.0 |
 | Runtime | Rich | >=13.7,<15.0 |
 | Runtime | Jinja2 | >=3.1,<4.0 |
-| Optional PDF | WeasyPrint | >=70,<71 |
+| Optional PDF | pydyf | >=0.13.0,<0.14 |
 | Development | pytest | >=9.0.3,<10 |
 | Development | httpx2 | >=2.18.1,<3 |
 | Development | Starlette (TestClient compatibility) | >=1.11.2,<2 |
@@ -35,6 +35,9 @@ a CycloneDX inventory for successful jobs. This is not a lockfile, a license
 audit or a comprehensive supply-chain security assessment. See
 SECURE_DEVELOPMENT.md for scope, evidence and remaining gaps.
 
-The development and PDF constraints are updated to maintained versions after
-reviewing public upstream advisories and TestClient dependencies. Re-audit all
-scopes; version bumps alone do not establish remediation.
+The development constraints were updated after advisory and TestClient review.
+The PDF stack is replaced with pydyf, a text-only generation path with no mandatory
+third-party dependencies; Pillow and WeasyPrint must be absent in the isolated PDF
+scope. Poppler's pdftotext is used only on synthetic CI fixtures for independent
+readability validation; its native/OS dependency chain is outside pip-audit scope.
+Re-audit all scopes; constraint changes alone do not establish remediation.

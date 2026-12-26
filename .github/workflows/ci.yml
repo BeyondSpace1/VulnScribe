@@ -32,8 +32,17 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install verification dependencies
-        run: python -m pip install '.[dev]' build
+        run: python -m pip install '.[dev,pdf]' build
+      - name: Install independent PDF test reader (synthetic fixtures only)
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdftotext
       - name: Tests
+        env:
+          VULNSCRIBE_REQUIRE_PDF_READER: '1'
         run: python -m pytest -q
       - name: Lint
         run: python -m ruff check .
@@ -61,3 +70,18 @@ jobs:
           assert app.version == __version__
           PY
           "$RUNNER_TEMP/wheel-env/bin/vulnscribe" --help
+      - name: Clean wheel optional PDF smoke
+        run: |
+          wheel=(dist/*.whl)
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install "${wheel[0]}[pdf]"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-env/bin/python" - <<'PY'
+          from vulnscribe.models import ScanResult
+          from vulnscribe.reporting import to_pdf
+          result = ScanResult(target={}, findings=[], summary={})
+          to_pdf(result, "synthetic-pdf-smoke.pdf")
+          PY
+          pdftotext synthetic-pdf-smoke.pdf synthetic-pdf-smoke.txt
+          grep -Fq 'VulnScribe Security Analysis Report' synthetic-pdf-smoke.txt
+          grep -Fq 'Not independently verified' synthetic-pdf-smoke.txt
+          echo "Optional PDF wheel smoke passed"

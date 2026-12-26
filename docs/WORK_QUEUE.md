@@ -56,6 +56,7 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-002 | Automated dependency update configuration | IMPLEMENTED | Dependabot file; activation on main and actual behavior not yet verified. |
 | SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
 | SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
+| SEC-006 | Replace optional PDF dependency stack | IMPLEMENTED | Text-only pydyf adapter; independent reader, security regressions and all audit scopes require exact-head CI evidence. |
 | SEC-005 | Hash-locked dependencies and container/native security audit | APPROVED | Resolve and review per supported platform; not implemented. |
 
 ## Working rules

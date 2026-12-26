@@ -47,6 +47,9 @@ jobs:
             *) exit 1 ;;
           esac
           "$target" -m pip check
+          if [ "$AUDIT_SCOPE" = pdf ]; then
+            "$target" -c 'from importlib.metadata import distributions; names = {d.metadata["Name"].lower() for d in distributions()}; assert "pydyf" in names; assert not {"pillow", "weasyprint"} & names'
+          fi
       - name: Inventory resolved distributions
         run: |
           mkdir -p "$RUNNER_TEMP/security-evidence"

@@ -72,3 +72,19 @@ constraints were updated, and exact-head re-verification is required.
 The updated constraints cleared both development jobs in run 51046120523;
 the optional PDF jobs remain blocked by a remaining advisory. Do not merge
 until all scopes pass without ignores.
+
+## PDF renderer replacement (approved 2026-12-26)
+
+Retain optional PDF generation through `to_pdf` and `[pdf]`; replace the HTML
+renderer with a text-only pydyf adapter. Keep the three-scope audit matrix and
+verify that the isolated PDF environment contains neither Pillow nor WeasyPrint.
+No HTML parsing, image processing, URL requests, external fonts, or PDF input
+parsing is used by the adapter. Printable ASCII uses a standard PDF font;
+backslashes and non-ASCII/control code points are represented explicitly in text.
+JSON/Markdown remain canonical for original Unicode evidence. PDF exports are
+bounded in text length/page count, created exclusively with POSIX mode 0600,
+and cannot replace an existing destination. Windows ACLs remain operator-managed.
+CI verifies hostile synthetic text, multipage reader extraction, file creation
+and limits; Poppler is a test-only OS tool, not a product dependency or audited
+by pip-audit. This is not a general PDF sanitization or sandboxing claim.
+Exact-head verification remains required before merge.

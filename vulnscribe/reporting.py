@@ -106,16 +106,7 @@ def to_markdown(result: ScanResult) -> str:
 
 
 def to_pdf(result: ScanResult, output_path: str | Path) -> Path:
-    try:
-        from weasyprint import HTML
-    except ImportError as exc:
-        raise RuntimeError("PDF export requires optional dependencies: pip install '.[pdf]'") from exc
-    md = escape(to_markdown(result))
-    html = ("<!doctype html><html><head><meta charset='utf-8'><style>"
-            "body{font-family:sans-serif;margin:28px;color:#202124}"
-            "pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10pt}"
-            "@page{size:A4;margin:18mm}</style></head><body><pre>" + md + "</pre></body></html>")
-    path = Path(output_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    HTML(string=html).write_pdf(str(path))
-    return path
+    """Render the same report as inert text in an exclusively created local PDF."""
+    from vulnscribe.pdf_export import write_text_pdf
+
+    return write_text_pdf(to_markdown(result), Path(output_path))
