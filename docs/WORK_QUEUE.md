@@ -72,6 +72,13 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-008 | Reviewed CPython patch baseline, modern locks and grammar compatibility | IN_PROGRESS | Runtime candidate run 51922900737 all nine jobs passed; final enforced CI pending. |
 | SEC-009 | Native release readiness | BLOCKED | OpenSSL 3.5.5 reported in all nine candidate inventories; verify patched distribution and native libraries before signing/promotion. See docs/RUNTIME_SECURITY.md. |
 
+## Phase 1.3B — Trusted runtime and native hardening
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-010 | Bind native runtime identity to exact candidate and workflow | IN_PROGRESS | Native evidence, approval policy and regression tests; exact-head CI verification pending. |
+| SEC-011 | Independently verified patched primary runtime | BLOCKED | OpenSSL 3.5.11 not yet released as of 2026-12-26; no approved runtime fingerprint. Review trusted provider or verified backports and native/OS advisories. No merge. |
+
 ## Working rules
 
 - Work on one prioritized task at a time; do not start multiple branches for separate assistants.
