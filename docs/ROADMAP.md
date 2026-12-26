@@ -36,6 +36,21 @@ platform-specific constraints, assess build/native/container dependencies, and
 prepare verified release provenance. See SUPPLY_CHAIN.md. Publication remains
 separately approved.
 
+## Phase 1.4 — Zero Trust and cryptographic resilience (APPROVED)
+
+Establish threat modelling, explicit trust boundaries, security requirements,
+OOAD and traceability before implementation. Keep PR #17's Phase 1.3 native
+hold independent; no bypass, merge or release. See ZERO_TRUST_DESIGN.md and
+SECURITY_REQUIREMENTS.json. Design validation is not runtime assurance.
+
+Subsequent implementation increments, pending their own scoped reviews:
+- Phase 1.5: OS-isolated workers and measured resource bounds.
+- Phase 1.6: evidence integrity, storage, audit and cryptographic provider interfaces.
+- Phase 1.7: verified platform distribution, updates and recovery.
+- Phase 1.8: adversarial verification and controlled deployment acceptance.
+- Phase 1.9: independently tested post-quantum migration.
+- Phase 2.0: unified platform only after applicable security controls pass.
+
 ## V0.2 — Trustworthy analysis (PROPOSED)
 
 **Intent:** improve evidence quality and calibrate detection behavior.
