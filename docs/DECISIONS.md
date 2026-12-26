@@ -140,3 +140,10 @@ checks pass. No release or deployment approval was given.
 alternative to the existing HTML renderer. Keep integration blocked until
 all required checks verify the replacement. PDF is a local text export;
 privileged or public rendering remains outside scope.
+
+## Phase 1.2 — 2026-12-26
+
+**D-013 — APPROVED:** Owner authorized proceeding with the supply-chain work
+following live ruleset verification. Begin with candidate wheel locks and offline
+hash-checked replay. Preserve existing CI gates; merges, release publication,
+and new administrative settings require separate authorization.

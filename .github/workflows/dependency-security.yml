@@ -75,6 +75,23 @@ jobs:
         run: |
           python scripts/security_inventory.py "$RUNNER_TEMP/security-evidence/resolved.txt" \
             --verify-sbom "$RUNNER_TEMP/security-evidence/sbom.json"
+      - name: Generate candidate wheel lock and replay offline
+        run: |
+          target="$RUNNER_TEMP/audit-target/bin/python"
+          evidence="$RUNNER_TEMP/security-evidence"
+          wheelhouse="$RUNNER_TEMP/audited-wheels"
+          replay="$RUNNER_TEMP/audit-replay"
+          mkdir -p "$wheelhouse"
+          "$target" -m pip download --no-deps --only-binary=:all: --no-cache-dir \
+            --dest "$wheelhouse" --requirement "$evidence/resolved.txt"
+          python -m scripts.dependency_lock "$evidence/resolved.txt" generate \
+            "$wheelhouse" "$evidence/candidate-lock.txt"
+          python -m venv --without-pip "$replay"
+          "$target" -m pip --python "$replay" install --ignore-installed --no-deps \
+            --no-index --find-links "$wheelhouse" --require-hashes --only-binary=:all: \
+            --requirement "$evidence/candidate-lock.txt"
+          "$replay/bin/python" -m scripts.dependency_lock "$evidence/resolved.txt" verify-replay
+          "$replay/bin/python" -m pip check
       - name: Record audit context
         env:
           AUDIT_SCOPE: ${{ matrix.scope }}

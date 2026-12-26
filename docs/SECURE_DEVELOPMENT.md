@@ -88,3 +88,16 @@ CI verifies hostile synthetic text, multipage reader extraction, file creation
 and limits; Poppler is a test-only OS tool, not a product dependency or audited
 by pip-audit. This is not a general PDF sanitization or sandboxing claim.
 Exact-head verification remains required before merge.
+
+## Verified integration and live safeguards (2026-12-26)
+
+Main commit f8fd482317efed42f8cd265d87e269ce9512019e passed verification run
+51894448036 (128 tests per Python version, PDF wheel smoke) and dependency run
+51894448105 (six scopes, six validated SBOMs). Both repository rulesets are active:
+30540462 protects the default branch with PRs and eight separate GitHub Actions
+checks (integration 15368), strict base updates, no force push/deletion and no
+bypass; 30540539 protects version tag updates/deletion. The branch Code Quality
+gate is set to errors; service operation and actual protected PR merge remain
+unverified. Private vulnerability reporting remains unverified due to access.
+Dependabot PRs #12–14 confirm update configuration is active. Follow-up supply
+chain work begins in SUPPLY_CHAIN.md; do not treat these settings as a release.
