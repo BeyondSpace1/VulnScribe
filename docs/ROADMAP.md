@@ -29,6 +29,13 @@ Record actual verification results. Hash-locked dependencies, native/container
 audits, confidential storage and hard worker isolation remain follow-up gates
 unless specifically verified. See SECURE_DEVELOPMENT.md.
 
+## Phase 1.2 — Software Supply Chain Security (APPROVED)
+
+Generate and verify candidate dependency locks, review and enforce committed
+platform-specific constraints, assess build/native/container dependencies, and
+prepare verified release provenance. See SUPPLY_CHAIN.md. Publication remains
+separately approved.
+
 ## V0.2 — Trustworthy analysis (PROPOSED)
 
 **Intent:** improve evidence quality and calibrate detection behavior.
