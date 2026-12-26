@@ -5,16 +5,16 @@ a protected-main push. This does not authorize a release or a deployment.
 
 ## Trust boundary and acceptance criteria
 
-- Keep all eight existing required CI gates unchanged. Both Python versions
+- Keep all eight existing required CI gates unchanged. All five Python versions
   must pass the existing test, wheel install and PDF smoke steps. The same
-  Python 3.12 wheel that passed those checks is uploaded as a short-lived
-  unsigned candidate; the Python 3.11 build remains a separate test.
+  Python 3.14 wheel that passed those checks is uploaded as a short-lived
+  unsigned candidate; the other supported Python builds remain separate compatibility tests.
 - A read-only job retrieves only the candidate from the same workflow run
   and attempt, rejects archive digest mismatch, requires exactly one regular
   VulnScribe wheel, and records its SHA-256. PRs rehearse this flow but do not
   sign. Do not promote PR artifacts into a release.
 - On pushes to the protected main branch of BeyondSpace1/VulnScribe only, a
-  separate hosted job receives scoped OIDC and attestation write permissions;
+  separate hosted job (also requiring the native release baseline to pass) receives scoped OIDC and attestation write permissions;
   it downloads the same candidate, matches its SHA-256, and creates a
   keyless SLSA build-provenance attestation. It does not check out or execute
   repository code or install the wheel. No persistent secret/signing key
@@ -76,3 +76,5 @@ Action revisions reviewed against upstream release records:
 References:
 - https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations
 - https://cli.github.com/manual/gh_attestation_verify
+
+Phase 1.3A: the primary wheel changes to CPython 3.14.11; the actual build runtime inventory is checked before signing. See docs/RUNTIME_SECURITY.md for the native OpenSSL blocker. No signing until the native gate passes and no candidate promotion without verified native provenance and security review.
