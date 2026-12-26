@@ -63,10 +63,10 @@ A status must be supported by a reviewable record or actual check output. Do not
 
 | ID | Task | Status | Acceptance evidence |
 |---|---|---|---|
-| ZT-DES-001 | Security requirements, STRIDE, revised OOAD and acceptance conditions | IMPLEMENTED | ZERO_TRUST_DESIGN.md and SECURITY_REQUIREMENTS.json; exact-head design consistency and existing CI pending. No runtime control verified by this status. |
-| ZT-DES-002 | First enforceable identity/capability policy and crypto inventory | APPROVED | Concrete enforcement at authority boundary with negative tests; avoid claiming host/origin is authentication. Implement in a separate reviewed increment. |
+| ZT-DES-001 | Security requirements, STRIDE, revised OOAD and acceptance conditions | IMPLEMENTED | ZERO_TRUST_DESIGN.md and SECURITY_REQUIREMENTS.json; design consistency and existing CI passed at 02c3447f9f517d0bca1b0585899c442ff64c99e3 (runs 51931785155 and 51931785168). No runtime control verified by this status. |
+| ZT-DES-002 | First enforceable identity/capability policy and crypto inventory | IN_PROGRESS | Scoped crypto inventory and read-only runtime observation implemented; exact-head checks pending. Concrete identity/capability enforcement remains outstanding; host/origin is not authentication. |
 | ZT-DES-003 | Restricted storage and independent recovery design review | APPROVED | Document access, trust roots and retention; no confidential material in Git. Provisioning remains pending. |
-| ZT-DES-004 | Native prerequisite (PR #17) | BLOCKED | Experimental backport run 51928673791 passed OpenSSL tests, failed Python version tuple check; application backport tests not run. Do not promote. |
+| ZT-DES-004 | Native prerequisite (PR #17 / SEC-011) | BLOCKED | [Issue #19](https://github.com/BeyondSpace1/VulnScribe/issues/19) is the persistent release blocker. Experimental backport run 51928673791 passed OpenSSL tests, failed Python version tuple check; application backport tests not run. Review weekly and before any integration/release; close only after documented evidence and owner approval. |
 
 ## Working rules
 
