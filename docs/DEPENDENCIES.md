@@ -48,3 +48,5 @@ See `locks/` and SUPPLY_CHAIN.md for the six version- and SHA-256-pinned
 scope files. CI enforcement is under verification; other platforms and
 user installation remain unlocked. Package version ranges in pyproject.toml
 continue to describe compatibility, not an enforced install lock.
+
+Phase 1.3A adds reviewed Linux x86-64 wheel locks for standard CPython 3.13–3.15 using the same existing exact package versions. The CPython and native library security baseline is documented in [RUNTIME_SECURITY.md](RUNTIME_SECURITY.md). The native release gate is currently blocked; dependency audits alone do not clear that blocker.
