@@ -116,3 +116,13 @@ merge-test commit `83e9eb92d8008968650dce0f09b9838377c76e4d`.
 Both Python 3.11 and 3.12 jobs passed 113 tests (one warning), lint, whitespace,
 wheel build and clean wheel smoke checks. No browser or dependency advisory audit
 was performed. The subsequent documentation-only evidence update requires its own CI.
+
+## Phase 1.4 — Security-oriented target OOAD (design)
+
+See [ZERO_TRUST_DESIGN.md](ZERO_TRUST_DESIGN.md) for the new trust boundaries,
+object responsibilities, sequence, STRIDE model, platform adapters, proposed
+ACRE crypto policy and profile-specific release criteria. The machine-readable
+[requirements register](SECURITY_REQUIREMENTS.json) links controls to threats
+and acceptance evidence. This does not establish worker isolation, Zero Trust
+certification, quantum resistance, or a production deployment. Keep current
+passive behavior and require independent implementation and testing.

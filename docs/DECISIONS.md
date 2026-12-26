@@ -147,3 +147,16 @@ privileged or public rendering remains outside scope.
 following live ruleset verification. Begin with candidate wheel locks and offline
 hash-checked replay. Preserve existing CI gates; merges, release publication,
 and new administrative settings require separate authorization.
+
+## Phase 1.4 — 2026-12-26
+
+**D-014 — APPROVED:** Owner authorized Phase 1.4 Zero Trust and adaptive
+cryptographic design. Start from verified main on a separate short-lived
+design branch because PR #17 remains blocked on native security. Do not
+inherit or merge the blocked runtime. The target is a modular monolith with
+future OS-isolated workers and independently tested platform adapters.
+Requirements, STRIDE model, control register and OOAD are the first increment;
+future release profiles and implementation remain subject to their respective
+security gates. No private data, new external scanning, public deployment,
+new crypto provider, repository settings change, merge or release is authorized.
+See ZERO_TRUST_DESIGN.md and SECURITY_REQUIREMENTS.json.
