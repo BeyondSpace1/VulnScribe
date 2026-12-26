@@ -59,6 +59,15 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-006 | Replace optional PDF dependency stack | VERIFIED | Main runs 51894448036 and 51894448105: 128 tests per Python version, independent PDF reader and wheel smoke, six clean audits. |
 | SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. Committed Linux locks and enforcement under verification; native/container analysis remains open. |
 
+## Phase 1.4 — Zero Trust architecture
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| ZT-DES-001 | Security requirements, STRIDE, revised OOAD and acceptance conditions | IMPLEMENTED | ZERO_TRUST_DESIGN.md and SECURITY_REQUIREMENTS.json; exact-head design consistency and existing CI pending. No runtime control verified by this status. |
+| ZT-DES-002 | First enforceable identity/capability policy and crypto inventory | APPROVED | Concrete enforcement at authority boundary with negative tests; avoid claiming host/origin is authentication. Implement in a separate reviewed increment. |
+| ZT-DES-003 | Restricted storage and independent recovery design review | APPROVED | Document access, trust roots and retention; no confidential material in Git. Provisioning remains pending. |
+| ZT-DES-004 | Native prerequisite (PR #17) | BLOCKED | Experimental backport run 51928673791 passed OpenSSL tests, failed Python version tuple check; application backport tests not run. Do not promote. |
+
 ## Working rules
 
 - Work on one prioritized task at a time; do not start multiple branches for separate assistants.
