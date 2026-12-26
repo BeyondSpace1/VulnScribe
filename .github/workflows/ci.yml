@@ -117,3 +117,144 @@ jobs:
           grep -Fq 'VulnScribe Security Analysis Report' synthetic-pdf-smoke.txt
           grep -Fq 'Not independently verified' synthetic-pdf-smoke.txt
           echo "Optional PDF wheel smoke passed"
+
+      - name: Upload unsigned candidate wheel
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-wheel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  candidate:
+    name: Inspect candidate artifact
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha256: ${{ steps.digest.outputs.sha256 }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-wheel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate
+          digest-mismatch: error
+      - name: Inspect exactly one wheel and record digest
+        id: digest
+        shell: bash
+        run: |
+          shopt -s nullglob dotglob
+          files=(candidate/*)
+          test "${#files[@]}" -eq 1
+          wheel="${files[0]}"
+          test -f "$wheel"
+          test ! -L "$wheel"
+          [[ "$wheel" == candidate/vulnscribe-*.whl ]]
+          digest="$(sha256sum -- "$wheel")"
+          digest="${digest%% *}"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          printf 'Unsigned candidate SHA-256: %s\n' "$digest"
+
+  attest:
+    name: Sign protected-main candidate
+    needs: [verify, candidate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'BeyondSpace1/VulnScribe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-wheel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate
+          digest-mismatch: error
+      - name: Match candidate bytes before attesting
+        shell: bash
+        env:
+          EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}
+        run: |
+          shopt -s nullglob dotglob
+          files=(candidate/*)
+          test "${#files[@]}" -eq 1
+          wheel="${files[0]}"
+          test -f "$wheel"
+          test ! -L "$wheel"
+          [[ "$wheel" == candidate/vulnscribe-*.whl ]]
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          digest="$(sha256sum -- "$wheel")"
+          test "${digest%% *}" = "$EXPECTED_SHA256"
+      - name: Generate keyless SLSA build provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: candidate/*.whl
+          create-storage-record: false
+      - name: Save signed bundle
+        env:
+          BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -f "$BUNDLE_PATH"
+          mkdir -p provenance
+          cp -- "$BUNDLE_PATH" provenance/bundle.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-provenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: provenance/bundle.json
+          if-no-files-found: error
+          retention-days: 7
+
+  verify-provenance:
+    name: Verify protected-main provenance
+    needs: [candidate, attest]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'BeyondSpace1/VulnScribe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-wheel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-provenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: provenance
+          digest-mismatch: error
+      - name: Verify signature, source commit and workflow, reject tampered bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}
+        shell: bash
+        run: |
+          shopt -s nullglob dotglob
+          files=(candidate/*)
+          test "${#files[@]}" -eq 1
+          wheel="${files[0]}"
+          test -f "$wheel"
+          test ! -L "$wheel"
+          [[ "$wheel" == candidate/vulnscribe-*.whl ]]
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          digest="$(sha256sum -- "$wheel")"
+          test "${digest%% *}" = "$EXPECTED_SHA256"
+          policy=(--repo BeyondSpace1/VulnScribe
+            --signer-workflow BeyondSpace1/VulnScribe/.github/workflows/ci.yml
+            --source-ref refs/heads/main --source-digest "$GITHUB_SHA"
+            --deny-self-hosted-runners --predicate-type https://slsa.dev/provenance/v1)
+          gh attestation verify "$wheel" "${policy[@]}" --bundle provenance/bundle.json
+          gh attestation verify "$wheel" "${policy[@]}"
+          cp -- "$wheel" "$RUNNER_TEMP/tampered.whl"
+          printf 'tampered' >> "$RUNNER_TEMP/tampered.whl"
+          if gh attestation verify "$RUNNER_TEMP/tampered.whl" "${policy[@]}" \
+              --bundle provenance/bundle.json; then
+            echo 'ERROR: modified wheel unexpectedly verified' >&2
+            exit 1
+          fi
+          echo 'Verified original wheel; modified wheel rejected.'
