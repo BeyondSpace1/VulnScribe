@@ -90,3 +90,69 @@ Sources reviewed:
 - https://openssl-library.org/news/timeline/index.html
 - https://libexpat.github.io/
 - https://www.sqlite.org/chronology.html
+
+## Phase 1.3B — Trusted runtime and native identity
+
+Reviewed 2026-12-26. OpenSSL's December 22 advisory states that fixes are
+available in public Git, but the releases containing them are scheduled for
+2027-01-26. The previously reviewed 3.5.11 floor remains in effect. The
+December Astral python-build-standalone CPython 3.14.11 distribution improves
+the reported versions (OpenSSL 3.5.10, Expat 2.11.0, SQLite 3.55.0), but it
+does not satisfy the December OpenSSL advisory floor. Do not install it as
+a release-runtime replacement. No vendor backport or custom source build
+has yet been verified against all applicable advisories and publisher
+evidence. Do not infer vulnerability exploitability from a version string.
+
+The primary wheel build now captures an additional schema-versioned native
+record using the interpreter in the build environment immediately after
+wheel construction. It binds the wheel digest to the actual CI checkout
+revision, run and attempt; identifies the interpreter and native extension
+files by SHA-256; records runtime-reported OpenSSL, SQLite (including
+sqlite_source_id), and Expat versions; and hashes recognized loaded shared
+library backing files from Linux process mappings, checking device/inode
+identity and refusing ambiguous or deleted mappings. No absolute host file
+paths are saved in the record. An empty mapping is an observation, not
+proof of static linkage; nonstandard library names and other transitive
+native/OS dependencies are outside this inventory.
+
+The downstream read-only gate uses the separately calculated candidate
+wheel digest and same-attempt artifact with download digest enforcement.
+It refuses a stale or malformed record, an insufficient version floor or
+a runtime fingerprint absent from the committed approval policy
+`locks/primary-native-fingerprints.json`. The list is intentionally empty:
+no candidate has been verified yet. A fingerprint is a canonical SHA-256
+of the captured runtime identity, not a publisher signature or an advisory
+audit. It cannot substitute for independent review of trusted source and
+distribution provenance. CI itself and reviewed code remain trust anchors.
+
+To approve a fingerprint in a future reviewed PR:
+
+1. Select a supported CPython distribution with an immutable release asset
+   or official reviewed source, not a mutable download URL; verify publisher
+   signature/attestation, asset digest and trust root before execution.
+2. Resolve the December OpenSSL issues with a published patched release or
+   separately reviewed exact vendor/source backports. For a backport,
+   document the specific upstream fixes and applicability and amend the
+   version policy explicitly only after independent verification. Review
+   Expat, SQLite, other loaded libraries, OS, compiler and bootstrap
+   components against relevant advisories; do not waive unknown CVEs.
+3. Verify the actual runtime linkage and match the observed binaries to
+   that provenance (including static-link evidence where mappings are
+   absent). Capture the runtime fingerprint with no private input.
+4. Run all five compatibility jobs and fifteen locked dependency audits,
+   including independent PDF and clean wheel smokes. Review evidence and
+   commit the approved fingerprint with immutable source references,
+   asset digests, advisory dispositions and verification run IDs.
+5. Re-run the full workflow after policy changes; require the exact
+   candidate native, digest and existing security gates to pass. Obtain
+   explicit merge approval; protected-main signing and release approval
+   remain separate.
+
+No change to repository rulesets or release authorization. PR #17 remains
+unmerged. Plan the next upstream re-evaluation on or after 2027-01-26,
+or earlier if a fully verified patched distribution becomes available.
+
+Additional public references:
+- https://openssl-library.org/news/timeline/index.html
+- https://github.com/astral-sh/python-build-standalone/releases
+- https://www.sqlite.org/releaselog/3_55_0.html
