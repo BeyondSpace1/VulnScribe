@@ -65,6 +65,13 @@ A status must be supported by a reviewable record or actual check output. Do not
 |---|---|---|---|
 | SEC-007 | Keyless candidate wheel provenance and signature verification | IN_PROGRESS | PR read-only candidate inspection, protected-main signing and independent exact-commit verification; modified wheel must fail. No release authorization. See docs/PROVENANCE.md. |
 
+## Phase 1.3A — Runtime modernization
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-008 | Reviewed CPython patch baseline, modern locks and grammar compatibility | IN_PROGRESS | Runtime candidate run 51922900737 all nine jobs passed; final enforced CI pending. |
+| SEC-009 | Native release readiness | BLOCKED | OpenSSL 3.5.5 reported in all nine candidate inventories; verify patched distribution and native libraries before signing/promotion. See docs/RUNTIME_SECURITY.md. |
+
 ## Working rules
 
 - Work on one prioritized task at a time; do not start multiple branches for separate assistants.
