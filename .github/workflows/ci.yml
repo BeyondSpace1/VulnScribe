@@ -83,6 +83,9 @@ jobs:
         run: git diff --check "$BASE_SHA...$HEAD_SHA"
       - name: Build wheel
         run: python -m build --wheel --no-isolation
+      - name: Bind primary build runtime evidence to wheel
+        if: matrix.python == '3.14'
+        run: python -m scripts.native_evidence capture --wheel dist/*.whl --output "$RUNNER_TEMP/native-evidence.json"
       - name: Clean wheel installation and smoke test
         env:
           LOCK_PYTHON: ${{ matrix.python }}
@@ -147,13 +150,13 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: primary-runtime-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/runtime.json
+          path: ${{ runner.temp }}/native-evidence.json
           if-no-files-found: error
           retention-days: 7
 
   native-readiness:
     name: Native release security baseline
-    needs: verify
+    needs: [verify, candidate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -166,7 +169,13 @@ jobs:
           path: runtime-evidence
           digest-mismatch: error
       - name: Fail closed on unapproved primary native library baseline
-        run: python3 -m scripts.runtime_baseline 3.14 --record runtime-evidence/runtime.json --release-ready
+        env:
+          EXPECTED_WHEEL_SHA256: ${{ needs.candidate.outputs.sha256 }}
+        run: |
+          python3 -m scripts.native_evidence verify \
+            --record runtime-evidence/native-evidence.json \
+            --wheel-sha256 "$EXPECTED_WHEEL_SHA256" \
+            --policy locks/primary-native-fingerprints.json
 
   candidate:
     name: Inspect candidate artifact
