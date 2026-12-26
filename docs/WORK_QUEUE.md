@@ -57,7 +57,27 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-003 | Private vulnerability reporting | APPROVED | Verify live repository setting; no sensitive report submitted. |
 | SEC-004 | Confidential documentation governance | IMPLEMENTED | Public policy; private access-controlled storage not provisioned. |
 | SEC-006 | Replace optional PDF dependency stack | VERIFIED | Main runs 51894448036 and 51894448105: 128 tests per Python version, independent PDF reader and wheel smoke, six clean audits. |
-| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. Committed Linux locks and enforcement under verification; native/container analysis remains open. |
+| SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. PR #16 merged at f0b7d78e0456afc5aebb2ec9b4ce1cf949b20fe3: main runs 51921530338 and 51921530388 passed all eight gates. Linux CI wheel lock enforcement verified; native/container analysis remains open. |
+
+## Phase 1.3 — Artifact provenance
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-007 | Keyless candidate wheel provenance and signature verification | IN_PROGRESS | PR read-only candidate inspection, protected-main signing and independent exact-commit verification; modified wheel must fail. No release authorization. See docs/PROVENANCE.md. |
+
+## Phase 1.3A — Runtime modernization
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-008 | Reviewed CPython patch baseline, modern locks and grammar compatibility | IN_PROGRESS | Runtime candidate run 51922900737 all nine jobs passed; final enforced CI pending. |
+| SEC-009 | Native release readiness | BLOCKED | OpenSSL 3.5.5 reported in all nine candidate inventories; verify patched distribution and native libraries before signing/promotion. See docs/RUNTIME_SECURITY.md. |
+
+## Phase 1.3B — Trusted runtime and native hardening
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| SEC-010 | Bind native runtime identity to exact candidate and workflow | IN_PROGRESS | Native evidence, approval policy and regression tests; exact-head CI verification pending. |
+| SEC-011 | Independently verified patched primary runtime | BLOCKED | OpenSSL 3.5.11 not yet released as of 2026-12-26; no approved runtime fingerprint. Review trusted provider or verified backports and native/OS advisories. No merge. |
 
 ## Working rules
 

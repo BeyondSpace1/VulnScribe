@@ -7,7 +7,7 @@ Local-first, evidence-first vulnerability analysis preview. Use the browser inte
 **Safety boundary:** this version does not contact live targets, execute uploaded code, clone repositories, or perform active tests. Only analyze artifacts you are authorized to handle. Findings are candidates, not proof of exploitability.
 
 ## Requirements
-Python 3.11+
+Python 3.11–3.15 (3.14 preferred for development; see [runtime security policy](docs/RUNTIME_SECURITY.md) for exact Linux CI baselines and current native release blocker).
 
 ## Install (Windows PowerShell)
 ```powershell

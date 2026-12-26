@@ -24,15 +24,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.11', '3.12']
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
         scope: [runtime, development, pdf]
+        include:
+          - python: '3.11'
+            patch: '3.11.18'
+          - python: '3.12'
+            patch: '3.12.16'
+          - python: '3.13'
+            patch: '3.13.18'
+          - python: '3.14'
+            patch: '3.14.11'
+          - python: '3.15'
+            patch: '3.15.3'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.patch }}
+      - name: Enforce reviewed interpreter patch and record native libraries
+        env:
+          PY_BRANCH: ${{ matrix.python }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/security-evidence"
+          python -m scripts.runtime_baseline "$PY_BRANCH" --output "$RUNNER_TEMP/security-evidence/runtime.json"
       - name: Install reviewed locked dependencies
         env:
           AUDIT_SCOPE: ${{ matrix.scope }}
