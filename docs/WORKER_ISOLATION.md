@@ -15,9 +15,20 @@ in a trusted checkout. Success returns silently. No user data is accepted.
 Experimental probe limits are 256 payload bytes, five seconds wall time,
 two CPU seconds, 128 MiB address space, 16 descriptors and no core dumps.
 The child sets its limits after interpreter startup. These values apply
-only to this smoke test. The parent reaps the direct child on timeout.
-No process tree containment, separate identity, network or filesystem
-isolation is established. The probe can access the host as its caller.
+only to this smoke test. On failure with a live child, the parent signals
+its private process group and reaps the child. This does not prove cleanup
+of detached descendants or provide cgroup accounting.
+
+The fixed child requires the host's libseccomp.so.2. After interpreter
+startup and before reading the ping, it installs a default-deny syscall
+filter. Missing library, unresolved rules or failed installation stop the
+probe. Linux tests check denial of opening /dev/null, socket creation and
+fork in a disposable process. The filter permits reads and writes on existing
+descriptors. Startup still uses the caller's identity and host runtime.
+Neither the library nor its provenance is verified by Python wheel locks.
+Independent native review, a distinct identity, mount restrictions and
+delegated resource limits remain required. Never use this smoke test to
+process user data.
 
 The separate require_confinement check always rejects real dispatch, even
 if controller names exist. There is no scan adapter or fallback from this
