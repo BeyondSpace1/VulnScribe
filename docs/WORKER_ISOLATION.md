@@ -1,8 +1,28 @@
 # Worker isolation pilot for scoped review
 
-**Proposed Phase 1.5 work.** No worker is enabled. This review covers the
+**Phase 1.5 pilot in progress.** No scan worker is enabled. This review covers the
 local code and saved HTTP response paths only. Keep D-015 and all release
 holds in force. No new scanner, active request or execution of input is in scope.
+
+## Implemented synthetic transport
+
+The Linux-only probe in `vulnscribe/security/worker_probe.py` launches a fixed
+Python child with isolated imports, empty inherited environment and closed
+unrelated descriptors. It exchanges only a generated job identifier and
+ping/pong messages. Run `python -c "from vulnscribe.security.worker_probe import probe; probe()"`
+in a trusted checkout. Success returns silently. No user data is accepted.
+
+Experimental probe limits are 256 payload bytes, five seconds wall time,
+two CPU seconds, 128 MiB address space, 16 descriptors and no core dumps.
+The child sets its limits after interpreter startup. These values apply
+only to this smoke test. The parent reaps the direct child on timeout.
+No process tree containment, separate identity, network or filesystem
+isolation is established. The probe can access the host as its caller.
+
+The separate require_confinement check always rejects real dispatch, even
+if controller names exist. There is no scan adapter or fallback from this
+pilot. Existing preview scans still execute in process. Measure and verify
+all platform gates below before connecting a broker.
 
 ## Existing behavior and limits
 

@@ -57,8 +57,13 @@ OOAD and traceability before implementation. Keep PR #17's Phase 1.3 native
 hold independent; no bypass, merge or release. See ZERO_TRUST_DESIGN.md and
 SECURITY_REQUIREMENTS.json. Design validation is not runtime assurance.
 
+## Phase 1.5 — Worker isolation pilot (IN PROGRESS)
+
+Owner approved the [scoped pilot](WORKER_ISOLATION.md). Synthetic transport
+is the first increment. OS confinement and measured resource limits remain
+required before any real job dispatch.
+
 Subsequent implementation increments, pending their own scoped reviews:
-- Phase 1.5: OS-isolated workers and measured resource bounds.
 - Phase 1.6: evidence integrity, storage, audit and cryptographic provider interfaces.
 - Phase 1.7: verified platform distribution, updates and recovery.
 - Phase 1.8: adversarial verification and controlled deployment acceptance.

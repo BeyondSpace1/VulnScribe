@@ -1,0 +1,121 @@
+"""Linux transport pilot. Only synthetic ping/pong messages are supported."""
+
+import json
+import os
+import re
+import secrets
+import selectors
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+MAX_FRAME = 256
+
+
+class PilotError(RuntimeError):
+    """No usable worker response."""
+
+
+def require_confinement():
+    """Deny real work until an independently verified platform adapter exists."""
+    if sys.platform != "linux":
+        raise PilotError("Linux required")
+    try:
+        available = Path("/sys/fs/cgroup/cgroup.controllers").read_text().split()
+    except OSError:
+        raise PilotError("cgroup v2 controllers unavailable") from None
+    if not {"cpu", "memory", "pids"}.issubset(available):
+        raise PilotError("Required controllers unavailable")
+    raise PilotError("Delegation and worker confinement unverified")
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise PilotError("Duplicate key")
+    return obj
+
+
+def _frame(job, kind):
+    raw = json.dumps({"v": 1, "job": job, "kind": kind}).encode()
+    if len(raw) > MAX_FRAME:
+        raise PilotError("Oversized frame")
+    return len(raw).to_bytes(4, "big") + raw
+
+
+def _decode(data, kind, expected=None):
+    size = int.from_bytes(data[:4], "big")
+    if not 0 < size <= MAX_FRAME or len(data) != size + 4:
+        raise PilotError("Invalid length")
+    try:
+        obj = json.loads(data[4:].decode("utf-8"), object_pairs_hook=_unique)
+    except (ValueError, RecursionError):
+        raise PilotError("Invalid encoding") from None
+    if (
+        type(obj) is not dict
+        or set(obj) != {"v", "job", "kind"}
+        or type(obj["v"]) is not int
+        or obj["v"] != 1
+        or obj["kind"] != kind
+        or not isinstance(obj["job"], str)
+        or not re.fullmatch("[a-f0-9]{32}", obj["job"])
+        or (expected is not None and obj["job"] != expected)
+    ):
+        raise PilotError("Invalid message")
+    return obj["job"]
+
+
+def _remaining(deadline):
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise PilotError("Worker deadline expired")
+    return seconds
+
+
+def probe():
+    """Run a fixed child without accepting any artifact, command or user parameters."""
+    if sys.platform != "linux":
+        raise PilotError("Linux required")
+    job = secrets.token_hex(16)
+    deadline = time.monotonic() + 5
+    with subprocess.Popen(
+        [sys.executable, "-I", "-S", str(Path(__file__).resolve())],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        close_fds=True, env={}, cwd="/", start_new_session=True,
+    ) as child:
+        try:
+            child.stdin.write(_frame(job, "ping"))
+            child.stdin.close()
+            data = bytearray()
+            with selectors.DefaultSelector() as poll:
+                poll.register(child.stdout, selectors.EVENT_READ)
+                while True:
+                    if not poll.select(_remaining(deadline)):
+                        raise PilotError("Worker deadline expired")
+                    chunk = os.read(child.stdout.fileno(), MAX_FRAME + 5 - len(data))
+                    if not chunk:
+                        break
+                    data.extend(chunk)
+                    if len(data) > MAX_FRAME + 4:
+                        raise PilotError("Oversized reply")
+            if child.wait(timeout=_remaining(deadline)) != 0:
+                raise PilotError("Worker failed")
+            _decode(data, "pong", job)
+        except (OSError, subprocess.TimeoutExpired):
+            raise PilotError("Transport failed") from None
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+
+
+if __name__ == "__main__":
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
+    resource.setrlimit(resource.RLIMIT_AS, (128 << 20, 128 << 20))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
+    request = sys.stdin.buffer.read(MAX_FRAME + 5)
+    sys.stdout.buffer.write(_frame(_decode(request, "ping"), "pong"))
