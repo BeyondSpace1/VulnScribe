@@ -25,8 +25,9 @@ class _Security(ct.Structure):
 
 
 def _verify_identity(api, token, expected):
-    if not _flag(api, token, 29) or _flag(api, token, 20) or _flag(api, token, 26):
-        raise PilotError("Expected non-elevated AppContainer")
+    for kind, required in ((29, 1), (20, 0), (26, 0)):
+        if _flag(api, token, kind) != required:
+            raise PilotError(f"Unexpected token flag {kind}")
     size = _D()
     buf = ct.create_string_buffer(4096)
     _require(api.GetTokenInformation(token, 31, buf, len(buf), ct.byref(size)))
@@ -66,7 +67,8 @@ def probe_appcontainer():
     kernel.DeleteProcThreadAttributeList.restype = None
     update = kernel.UpdateProcThreadAttribute
     update.argtypes = [_H, _D, ct.c_size_t, _H, ct.c_size_t, _H, _H]
-    kernel.CreateProcessW.argtypes = [
+    api.CreateProcessAsUserW.argtypes = [
+        _H,
         ct.c_wchar_p, ct.c_wchar_p, _H, _H, ct.c_int, _D, _H, ct.c_wchar_p,
         _P(_Extended), _P(_Process),
     ]
@@ -74,6 +76,14 @@ def probe_appcontainer():
         _require(kernel.CloseHandle(handle))
 
     with ExitStack() as stack:
+        source, filtered = _H(), _H()
+        _require(api.OpenProcessToken(kernel.GetCurrentProcess(), 0x000B, ct.byref(source)))
+        stack.callback(close, source)
+        # LUA_TOKEN plus DISABLE_MAX_PRIVILEGE. No unrestricted retry.
+        _require(api.CreateRestrictedToken(
+            source, 0x0005, 0, None, 0, None, 0, None, ct.byref(filtered)
+        ))
+        stack.callback(close, filtered)
         sid = _H()
         name = "VulnScribe.Probe." + secrets.token_hex(12)
         result = create(name, name, name, None, 0, ct.byref(sid))
@@ -109,13 +119,18 @@ def probe_appcontainer():
         entries = [f"{key}={paths[key]}" for key in sorted(paths, key=str.casefold)]
         env = ct.create_unicode_buffer("\0".join(entries) + "\0")
         with _job(kernel) as job:
-            _require(kernel.CreateProcessW(
+            _require(api.CreateProcessAsUserW(
+                filtered,
                 executable, cmd, None, None, False, 0x00080404 | subprocess.CREATE_NO_WINDOW,
                 env, system, ct.byref(startup), ct.byref(info),
             ))
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
-            stack.callback(_cleanup, _winapi, info.process)
+            def confirm_exit():
+                if _winapi.WaitForSingleObject(info.process, 5000) != 0:
+                    _cleanup(_winapi, info.process)
+
+            stack.callback(confirm_exit)
             _assign(kernel, job, info.process)
             token = _H()
             _require(api.OpenProcessToken(info.process, 8, ct.byref(token)))
