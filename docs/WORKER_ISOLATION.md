@@ -35,6 +35,23 @@ if controller names exist. There is no scan adapter or fallback from this
 pilot. Existing preview scans still execute in process. Measure and verify
 all platform gates below before connecting a broker.
 
+## Read-only worker preflight
+
+The standalone check_worker_snapshot helper in worker_preflight.py expects
+a trusted broker to supply its paused direct child and independently selected
+worker account IDs. It checks the Linux procfs view of all four user and
+group IDs, supplementary groups, capability sets, no-new-privileges flag,
+distinct network and mount namespaces and restrictive read-only mount flags.
+Missing access to the child's procfs entries fails the check. Do not elevate
+the broker to work around inspection failures.
+
+The helper neither provisions an account nor creates mounts. It is not wired
+to the synthetic transport. A snapshot cannot establish safe mount contents,
+prevent subsequent changes, prove network denial or replace cgroup controls.
+A dedicated test host must still demonstrate successful inspection with
+trusted procfs, a reviewed mount allowlist, controlled child startup and
+lifetime enforcement. Real dispatch remains disabled.
+
 ## Existing behavior and limits
 
 Each ScanService instance admits up to two jobs by default. Both scan methods
