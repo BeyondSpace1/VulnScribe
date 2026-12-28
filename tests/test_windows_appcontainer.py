@@ -54,7 +54,7 @@ def _verify_identity(api, token, expected):
         raise PilotError("Unexpected capabilities")
 
 
-def probe_appcontainer(*, exercise=False):
+def probe_appcontainer(*, exercise=False, network=False):
     kernel = _kernel()
     import _winapi
 
@@ -158,7 +158,7 @@ def probe_appcontainer(*, exercise=False):
             listener.settimeout(3)
             with socket.create_connection(listener.getsockname(), timeout=3):
                 listener.accept()[0].close()
-            args = [executable, str(marker), str(listener.getsockname()[1])]
+            args = [executable, str(marker), str(listener.getsockname()[1] if network else 0)]
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline(args))
         root = _directory(kernel.GetSystemWindowsDirectoryW)
         paths = {key: os.environ[key] for key in (
@@ -191,10 +191,10 @@ def probe_appcontainer(*, exercise=False):
                 kernel.ResumeThread.argtypes = [_H]
                 if kernel.ResumeThread(info.thread) != 1:
                     raise PilotError("Unexpected suspension count")
-                if _winapi.WaitForSingleObject(info.process, 8000) != 0:
+                if _winapi.WaitForSingleObject(info.process, 35000 if network else 8000) != 0:
                     raise PilotError("Access probe timed out")
                 code = _winapi.GetExitCodeProcess(info.process)
-                if code != 73:
+                if code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
                 listener.setblocking(False)
                 try:
@@ -213,5 +213,8 @@ class AppContainerTests(unittest.TestCase):
     def test_suspended_appcontainer_identity(self):
         probe_appcontainer()
 
-    def test_effective_denials(self):
+    def test_file_denials(self):
         probe_appcontainer(exercise=True)
+
+    def test_loopback_denial(self):
+        probe_appcontainer(exercise=True, network=True)

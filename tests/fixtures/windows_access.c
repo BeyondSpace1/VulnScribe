@@ -6,7 +6,7 @@
 int wmain(int argc, wchar_t **argv) {
     if (argc != 3) return 10;
     int port = _wtoi(argv[2]);
-    if (port < 1 || port > 65535) return 11;
+    if (port < 0 || port > 65535) return 11;
     DWORD rights[] = {GENERIC_READ, GENERIC_WRITE};
     for (int i = 0; i < 2; ++i) {
         HANDLE f = CreateFileW(argv[1], rights[i], FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -14,6 +14,7 @@ int wmain(int argc, wchar_t **argv) {
         if (f != INVALID_HANDLE_VALUE) { CloseHandle(f); return 20 + i; }
         if (GetLastError() != ERROR_ACCESS_DENIED) return 22 + i;
     }
+    if (port == 0) return 74;
     WSADATA data;
     if (WSAStartup(MAKEWORD(2,2), &data)) return 30;
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);

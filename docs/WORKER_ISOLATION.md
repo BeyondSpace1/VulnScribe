@@ -134,14 +134,18 @@ This is a filtered version of the runner identity. It does not establish
 AppContainer membership, a separate account, filesystem or network denial,
 or successful execution under the restricted token.
 
-## Suspended AppContainer fixture
+## AppContainer identity and access fixtures
 
 The Windows test creates a uniquely named temporary profile and requires its
 deletion on exit. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
-The fixture assigns the child to a verified Job Object and checks exit on
-closure. It remains separate from the restricted-token fixture. Neither
-fixture executes a scan or demonstrates effective file and network denial.
+The identity case stays suspended. Two additional cases compile a fixed local
+MSVC test program. Only after job and token checks may that program run.
+It must receive access denied on read and write opens of a synthetic marker.
+The network case also requires WSAEACCES on socket creation or connection
+to a broker-owned IPv4 loopback listener. A timeout, initialization failure
+or refused connection fails the test. This does not cover external networks,
+IPv6 or general filesystem policy. No scanner or user input runs here.
 
 ## Additional checks before integration
 
@@ -158,7 +162,13 @@ memory, no swap and at most one CPU worth of quota per period of at most
 100 ms. This rate limit differs from the child's total CPU time limit.
 The check rejects unlimited values and rechecks membership before returning.
 
-The test suite simulates cgroup files. The broker must still provision and
+Run `python -m scripts.worker_cgroup_probe` on a dedicated Linux test
+host with a delegated systemd user manager and cgroup v2. The transient
+unit requests a one-task limit, 25% CPU, 128 MiB memory and zero swap.
+The synthetic child verifies task rejection and CPU throttling using
+kernel counters. Memory and swap are checked by readback only.
+
+The portable test suite simulates cgroup files. The broker must still provision and
 own the hierarchy, prevent worker changes, verify the mount and delegation,
 and demonstrate kernel enforcement and cleanup on a dedicated host.
 Neither snapshot authorizes dispatch.
