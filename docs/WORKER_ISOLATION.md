@@ -88,6 +88,24 @@ cleanup on cancellation. Exercise limit boundaries with disposable synthetic
 jobs on a dedicated Windows runner. Record OS build, architecture, Python
 version, revision, observed limits and cleanup evidence.
 
+## Windows primary token preflight
+
+The standalone windows_token.check_worker_token helper takes a borrowed
+64-bit Windows process handle from the trusted broker. The caller must keep
+the handle open, verify its association with the suspended worker and prevent
+handle reuse. An integer range check alone cannot establish provenance.
+
+The helper requests TOKEN_QUERY only and closes the acquired token. The
+provisional policy requires restricting SIDs and AppContainer membership,
+with elevation and UI access disabled. Unavailable or inconsistent responses
+stop the check. See the [token information classes](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ne-winnt-token_information_class).
+
+Tests simulate API results. No native restricted token has been created
+or validated. This snapshot cannot establish the expected package SID,
+individual capabilities, privilege set, thread impersonation state, ACLs
+or network denial. Verify those independently with a dedicated Windows
+fixture before integration. The helper cannot enable dispatch.
+
 ## Existing behavior and limits
 
 Each ScanService instance admits up to two jobs by default. Both scan methods
