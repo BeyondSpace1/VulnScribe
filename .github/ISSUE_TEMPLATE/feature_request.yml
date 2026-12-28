@@ -1,0 +1,29 @@
+name: Feature request
+description: Propose a scoped improvement to VulnScribe.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post sensitive findings, credentials, private source, or exploit reproduction details here. For a security issue in VulnScribe, follow SECURITY.md instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: What authorized workflow needs improvement?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed capability and scope
+      description: Distinguish today's behavior from future work.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Acceptance evidence and safety considerations
+      description: Include measurable criteria, privacy boundary, resource impact and known limitations.
+    validations:
+      required: true

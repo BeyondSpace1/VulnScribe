@@ -1,12 +1,49 @@
-# VulnScribe — Local Preview
+# VulnScribe
 
-> **Secure Preview candidate:** `0.2.0-alpha.2` (Python package version `0.2.0a2`). Published preview remains alpha.1 until owner-approved release.
+![VulnScribe — Unified Security Assessment and Remediation](assets/branding/banner.svg)
 
-**Product direction** — VulnScribe aims to become a Unified Security Assessment and Remediation Framework. The [project context](docs/PROJECT_CONTEXT.md#product-intent) separates that goal from today's supported features.
+**Privacy-first security assessment. Evidence you can review. Remediation you can verify.**
 
-Local-first, evidence-first vulnerability analysis preview. Use the browser interface or CLI to scan supported source snippets and supplied raw HTTP responses, review candidate findings, and export JSON/Markdown reports. Secure Preview adds local access checks, shared scan admission, best-effort evidence masking and report-origin labels.
+[Quick start](#requirements) · [What works today](#current-capabilities) · [Architecture](docs/OOAD.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-**Safety boundary:** this version does not contact live targets, execute uploaded code, clone repositories, or perform active tests. Only analyze artifacts you are authorized to handle. Findings are candidates, not proof of exploitability.
+> [!IMPORTANT]
+> **Development preview — release promotion blocked.** The published preview is [v0.2.0-alpha.1](https://github.com/BeyondSpace1/VulnScribe/releases/tag/v0.2.0-alpha.1); `0.2.0-alpha.2` (`0.2.0a2`) is an unpublished development candidate. [PR #17](https://github.com/BeyondSpace1/VulnScribe/pull/17) and [Issue #19](https://github.com/BeyondSpace1/VulnScribe/issues/19) remain the native-runtime release hold. Phase 1.4 ([PR #18](https://github.com/BeyondSpace1/VulnScribe/pull/18)) cannot clear it. No production readiness or release authorization is implied.
+
+## Purpose
+
+VulnScribe's approved [product direction](docs/PROJECT_CONTEXT.md#product-intent) (D-015 in the [decision log](docs/DECISIONS.md)) is a **Unified Security Assessment and Remediation Framework**. Its modular, local-first architecture aims to make authorized digital-asset assessment and remediation evidence-driven, reproducible and resource-aware.
+
+**Assess → understand → recommend → verify.** Today the preview identifies deterministic candidate findings and suggests remediation. Comprehensive verification and platform coverage are future work; no automatic fixes or proof of exploitability is claimed.
+
+## Current capabilities
+
+| Area | Current development branch |
+| --- | --- |
+| Source review | Limited deterministic PHP, Python, JavaScript/TypeScript and Go checks |
+| Web security | Passive inspection of user-supplied raw HTTP responses |
+| Interfaces | Local browser, CLI and API |
+| Reports | JSON and Markdown; optional Python-helper PDF export |
+| Local access | Shared admission and input budgets, local authority/origin checks, best-effort evidence masking; opt-in session and pairing launcher |
+| Research intelligence | Rule-based candidates; no AI, automated exploitation or independent accuracy benchmark |
+
+**Planned only:** Windows, Linux and macOS host adapters; dependencies and broader asset analysis; authenticated intelligence updates; ACRE migration policy and providers; hard worker isolation; optional AI and a separately contained research laboratory. No platform-wide coverage, quantum-resistance, hardened deployment or certification is claimed. See [Zero Trust design](docs/ZERO_TRUST_DESIGN.md) and the [work queue](docs/WORK_QUEUE.md).
+
+**Safety boundary:** this version does not contact live targets, execute uploaded code, clone repositories, or perform active tests. Only analyze artifacts you are authorized to handle. Findings are candidates, not proof of exploitability. Keep the preview on loopback; never expose it publicly.
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+    A["Authorized artifacts"] --> B["Local CLI / Web / API"]
+    B --> C["Shared scan service"]
+    C --> D["Deterministic scanners"]
+    D --> E["Candidate finding model"]
+    E --> F["Private evidence review"]
+    F --> G["JSON / Markdown / optional PDF helper"]
+    H["Future: isolated adapters, intelligence, ACRE"] -.-> C
+```
+
+The dashed relationship is a design direction, not an implemented runtime isolation boundary. Read the [security model](docs/SECURITY.md) for limitations.
 
 ## Requirements
 Python 3.11+
@@ -84,3 +121,23 @@ Evidence masking is incomplete; inspect all report fields before sharing. Origin
 - Do not expose the development server publicly.
 
 See `docs/OOAD.md` and `docs/SECURITY.md` for design and security details.
+
+## Project governance
+
+| Document | Purpose |
+| --- | --- |
+| [Project context](docs/PROJECT_CONTEXT.md) | Approved product intent and scope |
+| [Decision log](docs/DECISIONS.md) | Architectural decisions (including D-015) |
+| [Roadmap](docs/ROADMAP.md) · [Work queue](docs/WORK_QUEUE.md) | Milestones, approval state and evidence |
+| [Release record](docs/RELEASES.md) | Published versions and verification limitations |
+| [Security reporting](SECURITY.md) · [Security model](docs/SECURITY.md) · [Restricted storage design](docs/RESTRICTED_STORAGE.md) | Safe disclosure and operating boundaries; storage design not provisioned |
+| [Contribution guide](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) | Review and collaboration |
+| [Support](SUPPORT.md) · [Dependency inventory](docs/DEPENDENCIES.md) | Help and supply-chain scope |
+
+## Project team and acknowledgements
+
+Maintained by [@BeyondSpace1](https://github.com/BeyondSpace1). ChatGPT (OpenAI) is acknowledged for AI-assisted architecture, engineering analysis, and documentation; human review remains authoritative. See [contributors](CONTRIBUTORS.md).
+
+## Licensing status
+
+An explicit first-party repository license has not been identified in the reviewed revisions. No new license, subscription terms or copyright assignment is introduced here. Public visibility is not a general permission to redistribute; third-party materials retain their respective terms. See the [licensing review](docs/LICENSING_REVIEW.md) before reuse or redistribution.
