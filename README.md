@@ -17,6 +17,21 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
+python -m vulnscribe.launcher
+```
+
+The launcher opens a protected local page. Check that the address matches the
+terminal, enter the one-time code there and select **Connect** within two
+minutes. If the browser stays closed, open the displayed address manually.
+Keep the terminal private. The session lasts up to 15 minutes from startup.
+Press Ctrl+C to stop. Restart after a reload, disconnect or expired code.
+Close the tab to remove displayed results. Use a trusted local device.
+
+### Alternative developer preview without session authentication
+
+Run separately, never alongside the protected launcher.
+
+```powershell
 uvicorn vulnscribe.api.main:app --host 127.0.0.1 --no-proxy-headers --limit-concurrency 16
 ```
 Open the local web interface at http://127.0.0.1:8000/ or the local API schema at http://127.0.0.1:8000/openapi.json. Remote-asset interactive API documentation is disabled. The server binds to loopback by default; do not expose it publicly.

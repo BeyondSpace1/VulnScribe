@@ -56,8 +56,9 @@
       </details>
       <p id="access-mode" role="status">Checking local session…</p>
       <div id="session-entry" hidden>
-        <label for="session-token">Session token from your local launcher</label>
+        <label id="session-label" for="session-token">Session token from your local launcher</label>
         <input id="session-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="access-mode">
+        <button type="button" class="secondary-button" id="pair-session" hidden>Connect</button>
         <button type="button" class="secondary-button" id="forget-token">Clear token</button>
       </div>
     </section>

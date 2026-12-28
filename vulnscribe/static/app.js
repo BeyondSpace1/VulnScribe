@@ -143,22 +143,58 @@
 
   const tokenField = byId("session-token");
   let protectedMode = false;
-  function forgetToken() { tokenField.value = ""; }
+  let pairing = false;
+  let sessionKey = "";
+  function forgetToken() { tokenField.value = ""; sessionKey = ""; }
+  async function pair() {
+    const code = tokenField.value.trim().toLowerCase();
+    if (!/^[a-f0-9]{12}$/.test(code)) throw new Error("Enter the 12-character terminal code.");
+    tokenField.value = "";
+    const response = await fetch("/session/pair", {
+      method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+      headers: { "X-VulnScribe-Code": code }
+    });
+    if (!response.ok) throw new Error("Check the code. Restart the launcher if it expired or was already used.");
+    const key = await response.text();
+    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw new Error("Invalid session response.");
+    sessionKey = key;
+    byId("pair-session").hidden = true;
+    tokenField.hidden = true;
+    byId("session-label").hidden = true;
+    byId("access-mode").textContent = "Paired. Restart the launcher if you reload this tab.";
+    byId("forget-token").textContent = "Disconnect";
+  }
+  byId("pair-session").addEventListener("click", async () => {
+    if (!pairing || sessionKey) return;
+    byId("pair-session").disabled = true;
+    byId("forget-token").disabled = true;
+    try { await pair(); }
+    catch (error) { byId("access-mode").textContent = error.message; }
+    finally {
+      byId("pair-session").disabled = false;
+      byId("forget-token").disabled = false;
+    }
+  });
   forgetToken();
   window.addEventListener("pagehide", forgetToken);
   byId("forget-token").addEventListener("click", () => {
     forgetToken();
-    tokenField.focus();
+    if (pairing && tokenField.hidden) {
+      byId("session-entry").hidden = true;
+      byId("access-mode").textContent = "Disconnected. Restart the launcher for a new session.";
+    } else tokenField.focus();
   });
 
   async function postLocal(url, options) {
     if (!await health) throw new Error("Session check unavailable. Reload before scanning.");
     if (protectedMode) {
-      if (!/^[A-Za-z0-9_-]{43}$/.test(tokenField.value)) {
+      if (pairing && !sessionKey) throw new Error("Connect first. If disconnected, restart the launcher.");
+      const credential = pairing ? sessionKey : tokenField.value;
+      if (!/^[A-Za-z0-9_-]{43}$/.test(credential)) {
         tokenField.focus();
         throw new Error("Enter the 43-character token from your local launcher.");
       }
-      options.headers.Authorization = "Bearer " + tokenField.value;
+      options.headers.Authorization = "Bearer " + credential;
     }
     const response = await fetch(url, { ...options, mode: "same-origin", redirect: "error" });
     if (response.status === 401) {
@@ -322,6 +358,12 @@
       byId("access-mode").textContent = protectedMode
         ? "Token required for scans and Markdown exports. Clear it when finished."
         : "Local preview without session authentication. Use only on a trusted device.";
+      pairing = protectedMode && response.headers.get("X-VulnScribe-Pair") === "required";
+      if (pairing) {
+        byId("pair-session").hidden = false;
+        byId("session-label").textContent = "One-time code from your terminal";
+        byId("access-mode").textContent = "Enter the code and select Connect within two minutes.";
+      }
       return response.json();
     })
     .then((data) => {

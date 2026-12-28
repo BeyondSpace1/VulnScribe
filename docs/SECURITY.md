@@ -86,6 +86,22 @@ the session or erase displayed results. Close the tab after use. JSON download
 is local. Markdown rendering requires the report.markdown capability.
 The existing host, origin and request limits still apply.
 
-This adapter does not authenticate an OS user, provision a launcher, or change
+This adapter does not authenticate an OS user or change
 the default preview, CLI or direct service calls. It provides no worker isolation
 or remote deployment approval.
+
+## Local browser launcher
+
+`python -m vulnscribe.launcher` binds a fresh IPv4 loopback port. It requires
+interactive output and opens the browser after server startup. A terminal
+code (48 random bits) can be exchanged once within 120 seconds, with five
+attempts. The exchange checks the exact host and origin and accepts the code
+only in a POST header. The browser keeps the returned credential in memory.
+The launcher grants both scan types and Markdown rendering for 15 minutes
+from startup. Disconnect drops the page credential. Stop the process to revoke
+the session. Reloading requires a new launcher instance.
+
+Use a trusted terminal and browser. Terminal scrollback, extensions, local
+malware or a compromised browser can disclose credentials. A local process can
+forge HTTP headers and exhaust pairing attempts. Never share the terminal
+or expose the port. Existing preview and CLI commands remain separate.
