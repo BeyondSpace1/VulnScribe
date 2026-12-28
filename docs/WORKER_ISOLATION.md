@@ -35,6 +35,22 @@ if controller names exist. There is no scan adapter or fallback from this
 pilot. Existing preview scans still execute in process. Measure and verify
 all platform gates below before connecting a broker.
 
+## Measuring the synthetic probe
+
+Run `python -m scripts.worker_benchmark` from a trusted Linux checkout.
+The child keeps stricter inherited resource limits and verifies both limits
+before installing its filter. Any mismatch aborts setup.
+
+Each sample runs one fixed ping in a fresh measuring interpreter. Wall time
+includes worker startup and cleanup. CPU time sums child user and system
+time. Peak resident memory is per child in KiB. The five single samples run
+first, then three pairs. Positive overlap measures intersecting probe calls.
+It does not establish simultaneous CPU execution. Do not sum individual
+peaks to estimate concurrent peak usage or infer speedup from this short run.
+
+This is a transport baseline. Real workload sizes, host-wide accounting,
+descriptor peaks and enforcement under load still require a dedicated host.
+
 ## Read-only worker preflight
 
 The standalone check_worker_snapshot helper in worker_preflight.py expects

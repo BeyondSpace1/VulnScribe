@@ -151,13 +151,25 @@ def _restrict_child():
         lib.seccomp_release(context)
 
 
-if __name__ == "__main__":
+def _apply_limits():
     import resource
 
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
-    resource.setrlimit(resource.RLIMIT_AS, (128 << 20, 128 << 20))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
+    limits = (
+        (resource.RLIMIT_CORE, 0),
+        (resource.RLIMIT_CPU, 2),
+        (resource.RLIMIT_AS, 128 << 20),
+        (resource.RLIMIT_NOFILE, 16),
+    )
+    for key, maximum in limits:
+        soft, hard = resource.getrlimit(key)
+        cap = min(n for n in (maximum, soft, hard) if n != resource.RLIM_INFINITY)
+        resource.setrlimit(key, (cap, cap))
+        if resource.getrlimit(key) != (cap, cap):
+            raise PilotError("Resource limit verification failed")
+
+
+if __name__ == "__main__":
+    _apply_limits()
     _restrict_child()
     request = sys.stdin.buffer.read(MAX_FRAME + 5)
     sys.stdout.buffer.write(_frame(_decode(request, "ping"), "pong"))
