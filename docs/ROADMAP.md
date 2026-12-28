@@ -2,6 +2,20 @@
 
 All milestones below are **PROPOSED** unless explicitly approved in the decision log. They are outcome gates, not delivery dates, commitments, or declarations of implemented features. Advancement requires evidence from review and verification.
 
+## D-015 product direction
+
+The Unified Security Assessment and Remediation Framework has three proposed
+acceptance criteria for future work. Existing priorities and approvals stand.
+
+- Demonstrate traceability from supplied evidence to a reviewed recommendation
+  and a repeat check that distinguishes resolved, persistent and unknown results.
+- Validate each platform adapter independently with authorized fixtures, denied
+  permissions, worker isolation tests and explicit coverage limits.
+- Verify offline operation with AI disabled and test consent and redaction
+  before considering any optional external processing.
+
+These proposals do not clear the [PR #17 release blocker](https://github.com/BeyondSpace1/VulnScribe/issues/19).
+
 ## V0.1 — Reliable MVP baseline (PROPOSED)
 
 **Intent:** make the current narrow MVP reproducible and verifiable before expanding scope.
@@ -35,6 +49,26 @@ Generate and verify candidate dependency locks, review and enforce committed
 platform-specific constraints, assess build/native/container dependencies, and
 prepare verified release provenance. See SUPPLY_CHAIN.md. Publication remains
 separately approved.
+
+## Phase 1.4 — Zero Trust and cryptographic resilience (APPROVED)
+
+Establish threat modelling, explicit trust boundaries, security requirements,
+OOAD and traceability before implementation. Keep PR #17's Phase 1.3 native
+hold independent; no bypass, merge or release. See ZERO_TRUST_DESIGN.md and
+SECURITY_REQUIREMENTS.json. Design validation is not runtime assurance.
+
+## Phase 1.5 — Worker isolation pilot (IN PROGRESS)
+
+Owner approved the [scoped pilot](WORKER_ISOLATION.md). Synthetic transport
+is the first increment. OS confinement and measured resource limits remain
+required before any real job dispatch.
+
+Subsequent implementation increments, pending their own scoped reviews:
+- Phase 1.6: evidence integrity, storage, audit and cryptographic provider interfaces.
+- Phase 1.7: verified platform distribution, updates and recovery.
+- Phase 1.8: adversarial verification and controlled deployment acceptance.
+- Phase 1.9: independently tested post-quantum migration.
+- Phase 2.0: unified platform only after applicable security controls pass.
 
 ## V0.2 — Trustworthy analysis (PROPOSED)
 

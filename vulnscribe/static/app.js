@@ -141,6 +141,90 @@
     byId("results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  const tokenField = byId("session-token");
+  let protectedMode = false;
+  let pairing = false;
+  let sessionKey = "";
+  function forgetToken() { tokenField.value = ""; sessionKey = ""; }
+  async function pair() {
+    const code = tokenField.value.trim().toLowerCase();
+    if (!/^[a-f0-9]{12}$/.test(code)) throw new Error("Enter the 12-character terminal code.");
+    tokenField.value = "";
+    const response = await fetch("/session/pair", {
+      method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+      headers: { "X-VulnScribe-Code": code }
+    });
+    if (!response.ok) throw new Error("Check the code. Restart the launcher if it expired or was already used.");
+    const key = await response.text();
+    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw new Error("Invalid session response.");
+    sessionKey = key;
+    byId("pair-session").hidden = true;
+    tokenField.hidden = true;
+    byId("session-label").hidden = true;
+    byId("access-mode").textContent = "Paired. Restart the launcher if you reload this tab.";
+    byId("forget-token").textContent = "Disconnect";
+  }
+  byId("pair-session").addEventListener("click", async () => {
+    if (!pairing || sessionKey) return;
+    byId("pair-session").disabled = true;
+    byId("forget-token").disabled = true;
+    try { await pair(); }
+    catch (error) { byId("access-mode").textContent = error.message; }
+    finally {
+      byId("pair-session").disabled = false;
+      byId("forget-token").disabled = false;
+    }
+  });
+  forgetToken();
+  window.addEventListener("pagehide", forgetToken);
+  byId("forget-token").addEventListener("click", async () => {
+    const credential = sessionKey;
+    forgetToken();
+    if (pairing && tokenField.hidden) {
+      byId("session-entry").hidden = true;
+      const status = byId("access-mode");
+      status.textContent = "Disconnecting…";
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        if (!credential) throw new Error();
+        const response = await fetch("/session/revoke", {
+          method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+          headers: { Authorization: "Bearer " + credential }, signal: controller.signal
+        });
+        if (response.status !== 204) throw new Error();
+        status.textContent = "Session revoked. Restart the launcher for a new session.";
+      } catch {
+        status.textContent = "Revocation unconfirmed. Stop the launcher with Ctrl+C.";
+      } finally {
+        clearTimeout(timer);
+      }
+    } else tokenField.focus();
+  });
+
+  async function postLocal(url, options) {
+    if (!await health) throw new Error("Session check unavailable. Reload before scanning.");
+    if (protectedMode) {
+      if (pairing && !sessionKey) throw new Error("Connect first. If disconnected, restart the launcher.");
+      const credential = pairing ? sessionKey : tokenField.value;
+      if (!/^[A-Za-z0-9_-]{43}$/.test(credential)) {
+        tokenField.focus();
+        throw new Error("Enter the 43-character token from your local launcher.");
+      }
+      options.headers.Authorization = "Bearer " + credential;
+    }
+    const response = await fetch(url, { ...options, mode: "same-origin", redirect: "error" });
+    if (response.status === 401) {
+      forgetToken();
+      tokenField.focus();
+      throw new Error("Session rejected. Check your token or restart an expired session.");
+    }
+    if (response.status === 403) {
+      throw new Error("Access denied. Check the local address and session permissions.");
+    }
+    return response;
+  }
+
   async function submitScan(url, payload, button) {
     if (state.busy) return;
     state.busy = true;
@@ -155,7 +239,7 @@
     button.disabled = true;
     setStatus("Scanning supplied input", "Sending text to the local VulnScribe API…", "loading", true);
     try {
-      const response = await fetch(url, {
+      const response = await postLocal(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(payload),
@@ -262,7 +346,7 @@
     state.busy = true;
     button.disabled = true;
     try {
-      const response = await fetch("/api/v1/reports/markdown", {
+      const response = await postLocal("/api/v1/reports/markdown", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "text/markdown" },
         body: JSON.stringify(state.result),
@@ -283,17 +367,30 @@
     }
   });
 
-  fetch("/health", { credentials: "same-origin", cache: "no-store" })
+  const health = fetch("/health", { credentials: "same-origin", cache: "no-store" })
     .then((response) => {
       if (!response.ok) throw new Error("Health endpoint unavailable");
+      protectedMode = response.headers.get("X-VulnScribe-Session") === "required";
+      byId("session-entry").hidden = !protectedMode;
+      byId("access-mode").textContent = protectedMode
+        ? "Token required for scans and Markdown exports. Clear it when finished."
+        : "Local preview without session authentication. Use only on a trusted device.";
+      pairing = protectedMode && response.headers.get("X-VulnScribe-Pair") === "required";
+      if (pairing) {
+        byId("pair-session").hidden = false;
+        byId("session-label").textContent = "One-time code from your terminal";
+        byId("access-mode").textContent = "Enter the code and select Connect within two minutes.";
+      }
       return response.json();
     })
     .then((data) => {
       const version = data.version || "development";
       byId("version-label").textContent = "v" + version;
       byId("footer-version").textContent = "v" + version;
+      return true;
     })
     .catch(() => {
+      byId("access-mode").textContent = "Session check unavailable. Reload before scanning.";
       byId("version-label").textContent = "local preview";
       byId("footer-version").textContent = "local preview";
     });

@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "kind": "vulnscribe-crypto-inventory",
+  "classification": "public-design",
+  "baseline": "f0b7d78e0456afc5aebb2ec9b4ce1cf949b20fe3",
+  "coverage": "Reviewed selected first-party and CI declarations; not exhaustive, not a standardized CBOM or advisory audit.",
+  "items": [
+    {
+      "id": "CI-001",
+      "algorithm": "SHA-256",
+      "purpose": "CI wheel integrity",
+      "provider": "pip; scripts/lock_enforcement.py",
+      "status": "Observed declaration",
+      "evidence": "locks/",
+      "key_lifecycle": "No secret key",
+      "data_lifetime": "CI candidate lifetime",
+      "migration_constraint": "Hashes are expected wheel identity, not publisher signatures; audit/review separate."
+    },
+    {
+      "id": "CI-002",
+      "algorithm": "TLS provider and negotiated algorithms",
+      "purpose": "Python standard-library TLS capability",
+      "provider": "CPython ssl / linked OpenSSL",
+      "status": "Capability only",
+      "evidence": "scripts/crypto_inventory.py",
+      "key_lifecycle": "No product-managed key in passive preview",
+      "data_lifetime": "No product TLS session retention specified",
+      "migration_constraint": "Runtime capability is not evidence of negotiated TLS, patch status or deployed network security."
+    },
+    {
+      "id": "CI-003",
+      "algorithm": "UUIDv4",
+      "purpose": "Finding and scan identifiers",
+      "provider": "Python uuid",
+      "status": "Observed declaration",
+      "evidence": "vulnscribe/models.py",
+      "key_lifecycle": "No product-managed key",
+      "data_lifetime": "Report lifetime chosen by operator",
+      "migration_constraint": "Truncated display IDs are not authorization tokens, signatures or collision-proof evidence."
+    },
+    {
+      "id": "CI-004",
+      "algorithm": "Unspecified platform storage encryption",
+      "purpose": "Local report storage",
+      "provider": "Operating system / operator",
+      "status": "Not implemented",
+      "evidence": "vulnscribe/reporting.py",
+      "key_lifecycle": "No product key management",
+      "data_lifetime": "Operator selected storage retention",
+      "migration_constraint": "Exclusive file creation and restricted POSIX permissions do not establish encryption or Windows ACLs."
+    },
+    {
+      "id": "CI-005",
+      "algorithm": "Unspecified digital signature",
+      "purpose": "Report authenticity",
+      "provider": "No provider",
+      "status": "Not implemented",
+      "evidence": "vulnscribe/reporting.py",
+      "key_lifecycle": "None",
+      "data_lifetime": "Report lifetime chosen by operator",
+      "migration_constraint": "Origin labels cannot authenticate reports."
+    },
+    {
+      "id": "CI-006",
+      "algorithm": "GitHub keyless attestation; algorithm/provider details pending release verification",
+      "purpose": "Candidate build provenance",
+      "provider": "GitHub/Sigstore hosted attestation",
+      "status": "Blocked separate PR",
+      "evidence": "https://github.com/BeyondSpace1/VulnScribe/issues/19",
+      "key_lifecycle": "Issuer and signing trust root review pending",
+      "data_lifetime": "Candidate artifact retention per CI policy",
+      "migration_constraint": "PR #17 is not merged; no production signing or native fingerprint approval."
+    },
+    {
+      "id": "CI-007",
+      "algorithm": "ML-KEM / ML-DSA / SLH-DSA",
+      "purpose": "Prospective key establishment and signatures",
+      "provider": "No approved provider",
+      "status": "Planned",
+      "evidence": "docs/ZERO_TRUST_DESIGN.md",
+      "key_lifecycle": "Key lifecycle not implemented",
+      "data_lifetime": "To be selected by use case",
+      "migration_constraint": "No PQC deployment, custom cryptography, or quantum-safety claim."
+    },
+    {
+      "id": "CI-008",
+      "algorithm": "Unspecified signing and trust root mechanisms",
+      "purpose": "Prospective verified updates and emergency recovery",
+      "provider": "No approved provider",
+      "status": "Planned",
+      "evidence": "docs/ZERO_TRUST_DESIGN.md",
+      "key_lifecycle": "Independent roots and rotation not implemented",
+      "data_lifetime": "To be selected by use case",
+      "migration_constraint": "Do not activate unapproved providers or downgrade on failure."
+    }
+  ]
+}

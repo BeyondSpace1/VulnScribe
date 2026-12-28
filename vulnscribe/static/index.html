@@ -20,7 +20,7 @@
     <div class="topbar-right">
       <span class="local-pill"><span class="pulse"></span> Local workspace</span>
       <span class="version-pill" id="version-label">preview</span>
-      <a class="top-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+      <a class="top-link" href="#review-guide">Review guide</a>
     </div>
   </header>
 
@@ -45,6 +45,23 @@
       </aside>
     </section>
 
+    <section class="panel review-guide" id="review-guide" aria-label="Review guide">
+      <details>
+        <summary>How to review your first scan</summary>
+        <ol>
+          <li>Choose source code or a saved HTTP response. Remove passwords, cookies and private keys.</li>
+          <li>Run the scan and compare each finding with the original input. A match needs human review.</li>
+          <li>Apply the suggested fix in a copy, then scan it again. A clean result covers only the checks performed.</li>
+        </ol>
+      </details>
+      <p id="access-mode" role="status">Checking local session…</p>
+      <div id="session-entry" hidden>
+        <label id="session-label" for="session-token">Session token from your local launcher</label>
+        <input id="session-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="access-mode">
+        <button type="button" class="secondary-button" id="pair-session" hidden>Connect</button>
+        <button type="button" class="secondary-button" id="forget-token">Clear token</button>
+      </div>
+    </section>
     <section class="workspace panel">
       <div class="section-head">
         <div>

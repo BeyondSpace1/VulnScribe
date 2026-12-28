@@ -1,0 +1,85 @@
+# Worker isolation pilot for scoped review
+
+**Phase 1.5 pilot in progress.** No scan worker is enabled. This review covers the
+local code and saved HTTP response paths only. Keep D-015 and all release
+holds in force. No new scanner, active request or execution of input is in scope.
+
+## Implemented synthetic transport
+
+The Linux-only probe in `vulnscribe/security/worker_probe.py` launches a fixed
+Python child with isolated imports, empty inherited environment and closed
+unrelated descriptors. It exchanges only a generated job identifier and
+ping/pong messages. Run `python -c "from vulnscribe.security.worker_probe import probe; probe()"`
+in a trusted checkout. Success returns silently. No user data is accepted.
+
+Experimental probe limits are 256 payload bytes, five seconds wall time,
+two CPU seconds, 128 MiB address space, 16 descriptors and no core dumps.
+The child sets its limits after interpreter startup. These values apply
+only to this smoke test. The parent reaps the direct child on timeout.
+No process tree containment, separate identity, network or filesystem
+isolation is established. The probe can access the host as its caller.
+
+The separate require_confinement check always rejects real dispatch, even
+if controller names exist. There is no scan adapter or fallback from this
+pilot. Existing preview scans still execute in process. Measure and verify
+all platform gates below before connecting a broker.
+
+## Existing behavior and limits
+
+Each ScanService instance admits up to two jobs by default. Both scan methods
+use the same semaphore on that instance. Target creation precedes admission.
+The registry and result protection run in the caller process. Separate CLI
+invocations and server processes do not share that semaphore. A stalled call
+can occupy a slot indefinitely. A thread timeout cannot establish confinement.
+
+The synthetic tests in tests/test_scan_admission.py exercise a one-slot
+instance, contention in either direction and release after exceptions.
+They provide no evidence of memory, CPU, network or filesystem isolation.
+
+## Proposed broker contract (ZT-001, ZT-003, ZT-004, ZT-005)
+
+1. Authorize the operation and reserve capacity before expensive parsing.
+   The broker owns the job ID, deadline, profile and limits. Reject unsupported
+   profiles and excess work. Keep input size and analysis checks in both layers.
+2. Start one disposable worker per admitted job. Verify confinement before
+   transferring input. Give it only the required read-only runtime, one bounded
+   input channel and one bounded result channel. Exclude inherited secrets,
+   unrelated handles, report destinations and credentials.
+3. Send a versioned, length-prefixed UTF-8 JSON message. Cap length before
+   allocation. Require one matching job ID, a known operation and a strict
+   schema. Reject duplicate fields, unknown versions, malformed data, extra
+   frames and incomplete output. Never deserialize executable objects.
+4. Require clean exit and complete validated output before returning a report.
+   The broker owns origin, redaction, counts and export. On timeout, cancellation,
+   resource exhaustion or protocol failure, discard output, terminate the
+   containment group and reap it. Release capacity only after confirmed cleanup.
+   Quarantine a failed slot and stop admission if cleanup cannot be verified.
+   Never retry a failed isolated job inside the broker.
+
+## Platform and measurement gates (ZT-014, ZT-018)
+
+Proposed first target is Linux on a dedicated test host. Verify a distinct
+unprivileged identity, restricted mounts, network denial, syscall restrictions
+and delegated cgroup limits. Reject missing controls before dispatch.
+For Windows, separately verify restricted identity, filesystem ACLs, network
+denial and Job Object limits. For macOS, require a reviewed sandbox and
+independent resource accounting. A successful Linux run cannot qualify either.
+
+Before activation, measure cold start and peak usage for empty, typical and
+maximum supported synthetic inputs, alone and concurrently. Record CPU time,
+wall time, peak memory, process count, file descriptors and encoded message
+sizes. Review explicit limits for each platform and aggregate host capacity.
+Do not infer a hard ceiling from an observed peak.
+
+| Synthetic exercise | Required evidence |
+| --- | --- |
+| Each limit at boundary and one unit over | Valid job completes at limit. Excess is rejected or terminated without partial results. |
+| Network, child process, unrelated file and environment sentinel | Each prohibited access fails. No sentinel reaches output or logs. |
+| Wrong job, malformed frame and oversized output | Broker rejects before export and retains no raw payload in diagnostics. |
+| Timeout, cancellation and crash | No surviving process or open channel. A subsequent valid job succeeds. |
+| Cleanup failure or missing platform control | Admission stops without fallback. Recovery requires confirmed cleanup. |
+| Two independent clients | No shared job data. Combined use stays within the approved host budget. |
+
+Record the exact revision, platform, limits, measurements and reviewer.
+Use only synthetic data. Keep sensitive host evidence in approved restricted
+storage. This proposal does not authorize provisioning or release.

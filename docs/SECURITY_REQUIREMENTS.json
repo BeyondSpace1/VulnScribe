@@ -1,0 +1,348 @@
+{
+  "schema": 1,
+  "baseline": "f0b7d78e0456afc5aebb2ec9b4ce1cf949b20fe3",
+  "classification": "public-design",
+  "boundaries": [
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6"
+  ],
+  "threats": [
+    {
+      "id": "T-01",
+      "stride": "S",
+      "boundary": "B1",
+      "scenario": "Impersonated local or service caller",
+      "mitigation": "No authority from host/origin alone; derive identity from a verified platform/session credential."
+    },
+    {
+      "id": "T-02",
+      "stride": "T",
+      "boundary": "B2",
+      "scenario": "Altered scanner input, result, or rule package",
+      "mitigation": "Bind evidence to input, rule and engine versions; treat imported results as untrusted."
+    },
+    {
+      "id": "T-03",
+      "stride": "R",
+      "boundary": "B4",
+      "scenario": "Unattributed administrative change or export",
+      "mitigation": "Correlate actions with verified identity and minimally disclosed, tamper-evident audit records."
+    },
+    {
+      "id": "T-04",
+      "stride": "I",
+      "boundary": "B2",
+      "scenario": "Sensitive source or report leaks through logs, workers or storage",
+      "mitigation": "Minimize retention, deny access by default, enforce per-job access and review exports."
+    },
+    {
+      "id": "T-05",
+      "stride": "D",
+      "boundary": "B2",
+      "scenario": "Hostile input exhausts CPU, memory, files or time",
+      "mitigation": "Bound admission, worker resources and deadlines; terminate safely without partial success."
+    },
+    {
+      "id": "T-06",
+      "stride": "E",
+      "boundary": "B3",
+      "scenario": "Scanner escapes its intended authority",
+      "mitigation": "Use OS-backed isolation, separate identity, no ambient secrets, read-only scoped input, deny network."
+    },
+    {
+      "id": "T-07",
+      "stride": "T",
+      "boundary": "B5",
+      "scenario": "Compromised dependency, runtime, update or rollback",
+      "mitigation": "Verify artifact identity, publisher provenance, freshness and review before activation."
+    },
+    {
+      "id": "T-08",
+      "stride": "I",
+      "boundary": "B6",
+      "scenario": "Future cryptanalysis exposes retained or intercepted data",
+      "mitigation": "Reduce exposure, inventory cryptography, migrate approved primitives and rotate keys."
+    },
+    {
+      "id": "T-09",
+      "stride": "S",
+      "boundary": "B5",
+      "scenario": "Future signature forgery or compromised trust anchor",
+      "mitigation": "Independent trust roots, explicit recovery quorum and versioned policies; reject downgrade."
+    },
+    {
+      "id": "T-10",
+      "stride": "E",
+      "boundary": "B3",
+      "scenario": "Embedded instructions or plugin output bypass authority",
+      "mitigation": "Treat content and AI output as data; reject capability changes from workers or inputs."
+    },
+    {
+      "id": "T-11",
+      "stride": "I",
+      "boundary": "B1",
+      "scenario": "Cross-tenant or unauthorized report access",
+      "mitigation": "Per-resource authorization and isolation; no shared service without verified deployment controls."
+    },
+    {
+      "id": "T-12",
+      "stride": "D",
+      "boundary": "B6",
+      "scenario": "Revocation or migration failure leaves system unavailable or unsafe",
+      "mitigation": "Test emergency isolation, recovery and safe rekey; no insecure fallback."
+    }
+  ],
+  "controls": [
+    {
+      "id": "ZT-001",
+      "title": "Identity and explicit authorization",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-01",
+        "T-11"
+      ],
+      "baseline": "LocalAccessMiddleware validates authority/origin, not identity.",
+      "acceptance": "Reject absent/invalid identity on protected operations; deny unlisted capability; no inference from localhost.",
+      "phase": "1.4"
+    },
+    {
+      "id": "ZT-002",
+      "title": "Passive analysis scope",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-06",
+        "T-10"
+      ],
+      "baseline": "Existing code and HTTP scanners consume supplied data only.",
+      "acceptance": "Synthetic input cannot trigger external network, subprocess execution, clone or active probing; future capabilities remain denied.",
+      "phase": "1.4"
+    },
+    {
+      "id": "ZT-003",
+      "title": "Bounded admission and parsing",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-05"
+      ],
+      "baseline": "Body size/time, source and finding limits and concurrent scan slots exist.",
+      "acceptance": "Stress synthetic requests at limits; reject excess; verify slot release and measured hard worker resource ceilings.",
+      "phase": "1.5"
+    },
+    {
+      "id": "ZT-004",
+      "title": "Worker confinement and IPC",
+      "profile": "local",
+      "status": "PLANNED",
+      "threats": [
+        "T-04",
+        "T-05",
+        "T-06",
+        "T-10"
+      ],
+      "baseline": "Current scanners run in process; no hard sandbox.",
+      "acceptance": "Per-job worker denies network, child processes, unrelated files and ambient secrets; forced timeout and malformed IPC tests.",
+      "phase": "1.5"
+    },
+    {
+      "id": "ZT-005",
+      "title": "Evidence and imported reports",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-02",
+        "T-04"
+      ],
+      "baseline": "Origin labels, imported status normalization and best-effort evidence masking.",
+      "acceptance": "Reject forged engine origin; bind engine and rule identifiers and content digest; imported data never grants authority; verify export redaction.",
+      "phase": "1.6"
+    },
+    {
+      "id": "ZT-006",
+      "title": "Storage minimization and confidentiality",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-04",
+        "T-08",
+        "T-11"
+      ],
+      "baseline": "No-store responses, exclusive POSIX report writes and documented review; no encrypted store.",
+      "acceptance": "Verify per-job access, retention/deletion, platform ACLs, encrypted persistence if enabled, and backups restore without cross-user access.",
+      "phase": "1.6"
+    },
+    {
+      "id": "ZT-007",
+      "title": "Audit and incident handling",
+      "profile": "shared",
+      "status": "PLANNED",
+      "threats": [
+        "T-03",
+        "T-12"
+      ],
+      "baseline": "No verified tamper-evident administrative audit chain.",
+      "acceptance": "Detect modified or missing audit events against an independent checkpoint; no raw source or secrets; exercise recovery.",
+      "phase": "1.6"
+    },
+    {
+      "id": "ZT-008",
+      "title": "Dependencies, runtime and build provenance",
+      "profile": "release",
+      "status": "BLOCKED",
+      "threats": [
+        "T-07",
+        "T-09"
+      ],
+      "baseline": "PR #17 native release blocker remains outside this branch. Persistent tracker: https://github.com/BeyondSpace1/VulnScribe/issues/19.",
+      "acceptance": "All required CI gates plus native source/linkage/advisory proof and approved fingerprint; exact artifact verification; no release otherwise.",
+      "phase": "1.3B"
+    },
+    {
+      "id": "ZT-009",
+      "title": "Signed updates and rollback defense",
+      "profile": "release",
+      "status": "PLANNED",
+      "threats": [
+        "T-07",
+        "T-09",
+        "T-12"
+      ],
+      "baseline": "No production updater.",
+      "acceptance": "Reject untrusted, stale, expired, revoked and lower-version metadata; test interruption, recovery and trust-root rotation.",
+      "phase": "1.7"
+    },
+    {
+      "id": "ZT-010",
+      "title": "Crypto inventory and versioned policy",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-08",
+        "T-09"
+      ],
+      "baseline": "Scoped first-party/CI crypto inventory and read-only runtime observation added; incomplete transitive, native and platform coverage. No policy enforcement.",
+      "acceptance": "Inventory algorithms, provider versions, purpose, location, retention and key ownership; reject unknown or disallowed policy selections.",
+      "phase": "1.4"
+    },
+    {
+      "id": "ZT-011",
+      "title": "Provider separation and crypto agility",
+      "profile": "local",
+      "status": "PLANNED",
+      "threats": [
+        "T-08",
+        "T-09",
+        "T-12"
+      ],
+      "baseline": "No ACRE implementation or PQC integration.",
+      "acceptance": "Use reviewed provider APIs; test provider replacement, format versioning, downgrade rejection and known-answer vectors without custom primitives.",
+      "phase": "1.6"
+    },
+    {
+      "id": "ZT-012",
+      "title": "Post-quantum migration and diversity",
+      "profile": "release",
+      "status": "PLANNED",
+      "threats": [
+        "T-08",
+        "T-09",
+        "T-12"
+      ],
+      "baseline": "No quantum-resistant communication or signing demonstrated.",
+      "acceptance": "Validate standardized protocol/provider implementations, key/signature sizes, interoperability and migration; document assumptions and residual risk.",
+      "phase": "1.9"
+    },
+    {
+      "id": "ZT-013",
+      "title": "Emergency revocation and trusted recovery",
+      "profile": "release",
+      "status": "PLANNED",
+      "threats": [
+        "T-07",
+        "T-09",
+        "T-12"
+      ],
+      "baseline": "No independent recovery trust root or emergency procedure verified.",
+      "acceptance": "Drill provider revocation, independent out-of-band recovery, key rotation, backup restoration and refusal of insecure fallback.",
+      "phase": "1.6"
+    },
+    {
+      "id": "ZT-014",
+      "title": "OS-specific installation and credentials",
+      "profile": "release",
+      "status": "PLANNED",
+      "threats": [
+        "T-04",
+        "T-06",
+        "T-07"
+      ],
+      "baseline": "No reviewed standalone installer distributions.",
+      "acceptance": "Per-platform package/signature verification, least privilege, protected credential store, update/uninstall and worker isolation negative tests.",
+      "phase": "1.7"
+    },
+    {
+      "id": "ZT-015",
+      "title": "Service and tenant isolation",
+      "profile": "shared",
+      "status": "PLANNED",
+      "threats": [
+        "T-01",
+        "T-04",
+        "T-11"
+      ],
+      "baseline": "Loopback-only preview; deployment audience unresolved.",
+      "acceptance": "Verify resource-level authorization, cross-tenant denial, session revocation, rate limits and network policy; no shared exposure before approval.",
+      "phase": "1.8"
+    },
+    {
+      "id": "ZT-016",
+      "title": "Untrusted plugins and AI research",
+      "profile": "research",
+      "status": "PLANNED",
+      "threats": [
+        "T-06",
+        "T-10"
+      ],
+      "baseline": "No AI or plugin execution service.",
+      "acceptance": "Synthetic embedded instruction cannot grant authority; no arbitrary plugins, autonomous publication, provider installation or active testing.",
+      "phase": "1.8"
+    },
+    {
+      "id": "ZT-017",
+      "title": "Confidential documentation governance",
+      "profile": "local",
+      "status": "PARTIAL",
+      "threats": [
+        "T-03",
+        "T-04",
+        "T-08"
+      ],
+      "baseline": "Public policy exists; restricted storage not provisioned.",
+      "acceptance": "Private findings stored only in approved access-controlled channels; verify ACLs, access history and retention; no private Git or CI artifacts.",
+      "phase": "1.4"
+    },
+    {
+      "id": "ZT-018",
+      "title": "Security acceptance and release review",
+      "profile": "release",
+      "status": "PLANNED",
+      "threats": [
+        "T-02",
+        "T-03",
+        "T-05",
+        "T-07",
+        "T-09",
+        "T-12"
+      ],
+      "baseline": "CI and prior ruleset established; full platform assurance not verified.",
+      "acceptance": "Every applicable control mapped to exact revision, test evidence and reviewer; missing/failed controls block relevant promotion; owner approves release.",
+      "phase": "1.4"
+    }
+  ]
+}

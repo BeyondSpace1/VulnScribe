@@ -139,3 +139,10 @@ input:hover, select:hover, textarea:hover { border-color: rgba(131,245,206,.32);
 .footer a { text-decoration: none; }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 25px; } .hero-card { min-height: auto; } .form-row.three { grid-template-columns: 1fr 1fr; } .file-field { grid-column: 1 / -1; } .summary-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 620px) { .topbar { height: auto; min-height: 66px; padding: 14px 16px; align-items: flex-start; } .topbar-right { gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .local-pill { display: none; } .top-link { display: none; } .shell { padding: 22px 14px; } .hero { padding: 24px 2px 32px; } h1 { letter-spacing: -1.5px; } .hero-description { font-size: 13px; } .section-head { padding: 21px 17px 17px; align-items: flex-start; flex-direction: column; } .input-note { font-size: 10px; } .tabs { padding: 0 17px; gap: 19px; } .tab-panel { padding: 20px 17px; } .form-row.three, .form-row.two { grid-template-columns: 1fr; } .file-field { grid-column: auto; } .form-footer { align-items: stretch; flex-direction: column; } .primary-button { width: 100%; } .results-header { align-items: flex-start; flex-direction: column; } .export-actions { width: 100%; } .export-actions button { flex: 1; } .summary-grid { grid-template-columns: repeat(2, 1fr); } .finding summary { grid-template-columns: auto 1fr auto; gap: 8px; padding: 13px 11px; } .finding-title { font-size: 11px; } .finding-meta { font-size: 9px; } .detail-grid { grid-template-columns: 1fr; } .bottom-grid { grid-template-columns: 1fr; } .footer { align-items: flex-start; flex-direction: column; } }
+
+.review-guide { padding: 20px; margin-bottom: 20px; line-height: 1.6; }
+.review-guide summary { cursor: pointer; color: var(--mint); font-weight: 650; }
+.review-guide ol { padding-left: 22px; }
+#access-mode { margin: 8px 0 0; color: var(--muted); }
+#session-entry label { display: block; margin: 12px 0 6px; }
+#session-token { width: min(100%, 360px); margin: 0 8px 8px 0; }

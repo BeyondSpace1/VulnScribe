@@ -59,6 +59,16 @@ A status must be supported by a reviewable record or actual check output. Do not
 | SEC-006 | Replace optional PDF dependency stack | VERIFIED | Main runs 51894448036 and 51894448105: 128 tests per Python version, independent PDF reader and wheel smoke, six clean audits. |
 | SEC-005 | Hash-locked dependencies and container/native security audit | IN_PROGRESS | PR #15 merged after 140 tests per version, six clean audits and hash replays. Committed Linux locks and enforcement under verification; native/container analysis remains open. |
 
+## Phase 1.4 — Zero Trust architecture
+
+| ID | Task | Status | Acceptance evidence |
+|---|---|---|---|
+| ZT-DES-001 | Security requirements, STRIDE, revised OOAD and acceptance conditions | IMPLEMENTED | ZERO_TRUST_DESIGN.md and SECURITY_REQUIREMENTS.json; design consistency and existing CI passed at 02c3447f9f517d0bca1b0585899c442ff64c99e3 (runs 51931785155 and 51931785168). No runtime control verified by this status. |
+| ZT-DES-002 | First enforceable identity/capability policy and crypto inventory | IN_PROGRESS | Scoped crypto inventory and read-only runtime observation implemented; optional single-session API and browser enforcement added (see SECURITY.md and tests/test_session.py). Default preview and CLI remain outside this adapter. Opt-in loopback launcher added with single-use browser pairing. CLI checks POSIX credential consistency and opened file identity. Application-level CLI authorization and Windows token checks remain pending. |
+| ZT-DES-003 | Restricted storage and independent recovery design review | IN_PROGRESS | [Design draft](RESTRICTED_STORAGE.md) covers access, retention, recovery authority and synthetic drills. Independent review, provisioning and drill evidence pending. No confidential material in Git. |
+| ZT-DES-004 | Native prerequisite (PR #17 / SEC-011) | BLOCKED | [Issue #19](https://github.com/BeyondSpace1/VulnScribe/issues/19) is the persistent release blocker. Experimental backport run 51928673791 passed OpenSSL tests, failed Python version tuple check; application backport tests not run. Review weekly and before any integration/release; close only after documented evidence and owner approval. |
+| ZT-WRK-001 | Phase 1.5 worker isolation pilot | IN_PROGRESS | [Scope and acceptance](WORKER_ISOLATION.md). Synthetic child transport and refusal tests added. No scan worker enabled. Platform review and measured containment remain pending. |
+
 ## Working rules
 
 - Work on one prioritized task at a time; do not start multiple branches for separate assistants.
