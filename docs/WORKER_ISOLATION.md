@@ -68,6 +68,26 @@ A dedicated test host must still demonstrate successful inspection with
 trusted procfs, a reviewed mount allowlist, controlled child startup and
 lifetime enforcement. Real dispatch remains disabled.
 
+## Windows Job Object configuration probe
+
+On a trusted 64-bit Windows checkout, run
+`python -m vulnscribe.security.windows_job`. The probe creates an empty
+unnamed Job Object, sets limits, verifies the returned structure and closes
+the handle. Success exits silently. The experimental settings request one
+active process, two seconds of user CPU time per process, 128 MiB of job
+commit and termination on last handle close. These values are provisional.
+
+The [Microsoft structure reference](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_extended_limit_information)
+defines the layout. On other platforms the tests exercise simulated API
+responses and the platform guard only. Native execution must be recorded
+separately. No process is assigned. This does not establish enforcement.
+
+Before any real dispatch, verify restricted token and filesystem permissions,
+network denial, assignment before execution, inheritance constraints and
+cleanup on cancellation. Exercise limit boundaries with disposable synthetic
+jobs on a dedicated Windows runner. Record OS build, architecture, Python
+version, revision, observed limits and cleanup evidence.
+
 ## Existing behavior and limits
 
 Each ScanService instance admits up to two jobs by default. Both scan methods
