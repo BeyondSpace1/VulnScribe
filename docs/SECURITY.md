@@ -105,3 +105,16 @@ Use a trusted terminal and browser. Terminal scrollback, extensions, local
 malware or a compromised browser can disclose credentials. A local process can
 forge HTTP headers and exhaust pairing attempts. Never share the terminal
 or expose the port. Existing preview and CLI commands remain separate.
+
+## CLI file access
+
+Both CLI scans use the operating system's file permissions. On POSIX they
+reject mismatched real and effective user or group IDs before reading an
+artifact and again before writing a report. Equal IDs can still be privileged.
+Windows token elevation and supplementary groups are outside this check.
+
+Before reading, the CLI compares device and inode from the initial file check
+with the opened descriptor. This permits links to the same regular file.
+It cannot detect in-place edits or guarantee identity on filesystems without
+reliable identifiers. Use stable inputs and a trusted output directory.
+These checks do not authenticate a user or grant application roles.

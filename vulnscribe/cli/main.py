@@ -14,13 +14,25 @@ app = typer.Typer(help="VulnScribe security analysis CLI", pretty_exceptions_sho
 service = ScanService()
 
 
+def require_local_identity() -> None:
+    if os.name == "posix" and (
+        os.getuid() != os.geteuid() or os.getgid() != os.getegid()
+    ):
+        raise typer.BadParameter("Run with matching real and effective user and group IDs")
+
+
 def read_artifact(file: Path) -> str:
+    require_local_identity()
     try:
-        if not stat.S_ISREG(file.stat().st_mode):
+        expected = file.stat()
+        if not stat.S_ISREG(expected.st_mode):
             raise typer.BadParameter("Artifact must be a regular file")
         fd = os.open(file, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
         with os.fdopen(fd, "rb") as stream:
-            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            opened = os.fstat(stream.fileno())
+            if not os.path.samestat(expected, opened):
+                raise typer.BadParameter("Artifact changed before reading")
+            if not stat.S_ISREG(opened.st_mode):
                 raise typer.BadParameter("Artifact must be a regular file")
             data = stream.read(1_048_577)
     except OSError:
@@ -31,6 +43,7 @@ def read_artifact(file: Path) -> str:
 
 
 def write_result(result, out: Path, fmt: str):
+    require_local_identity()
     content = to_markdown(result) if fmt == "markdown" else to_json(result)
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
