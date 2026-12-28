@@ -82,3 +82,28 @@ def test_protected_api():
     assert client.post(path, json=body).status_code == 200
     assert client.post("/api/v1/scans/http", json={}).status_code == 403
     assert client.post(path, json=body, headers={"host": "example.invalid"}).status_code == 403
+
+
+def test_browser_session_limits_public_access():
+    from fastapi.testclient import TestClient
+
+    from vulnscribe.api.main import app
+
+    wrapped, token = create_session(app, ["scan.code"], browser=True)
+    client = TestClient(wrapped, base_url="http://localhost")
+    assert client.get("/health").headers["x-vulnscribe-session"] == "required"
+    assert "session-token" in client.get("/").text
+    for path in ("/static/app.js", "/static/app.css"):
+        assert client.get(path).status_code == 200
+    for path in ("/static/index.html", "/openapi.json", "/api/v1/scans/code"):
+        assert client.get(path).status_code == 401
+    assert client.get("/", headers={"host": "example.invalid"}).status_code == 403
+    assert client.post("/api/v1/scans/code", content=b"invalid").status_code == 401
+    client.headers["Authorization"] = "Bearer " + token
+    body = {"filename": "sample.py", "language": "python", "source": "x = 1"}
+    assert client.post("/api/v1/scans/code", json=body).status_code == 200
+    assert client.post("/api/v1/reports/markdown", json={}).status_code == 403
+    assert client.post("/api/v1/scans/http", json={}).status_code == 403
+    assert client.get("/static/index.html").status_code == 403
+    api, _ = create_session(app, ["scan.code"])
+    assert TestClient(api, base_url="http://localhost").get("/").status_code == 401

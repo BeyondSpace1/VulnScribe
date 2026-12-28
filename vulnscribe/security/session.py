@@ -11,8 +11,10 @@ _ACTIONS = {
 }
 
 
-def create_session(app, capabilities, *, lifetime=300):
+def create_session(app, capabilities, *, lifetime=300, browser=False):
     """Return a protected ASGI callable and its one-time-issued bearer credential."""
+    if type(browser) is not bool:
+        raise ValueError("Expected a boolean browser flag")
     grants = frozenset(capabilities)
     if not grants or not grants.issubset(_ACTIONS.values()):
         raise ValueError("Expected known capabilities")
@@ -33,6 +35,23 @@ def create_session(app, capabilities, *, lifetime=300):
             raise ValueError("Unsupported protocol")
 
         headers = scope.get("headers", ())
+        if (
+            browser
+            and scope.get("method") == "GET"
+            and not scope.get("root_path")
+            and scope.get("path") in {"/", "/health", "/static/app.css", "/static/app.js"}
+        ):
+            async def send_public(message):
+                if message["type"] == "http.response.start" and scope["path"] == "/health":
+                    message = {**message, "headers": [
+                        *message.get("headers", []), (b"x-vulnscribe-session", b"required")
+                    ]}
+                await send(message)
+
+            public = [(k, v) for k, v in headers if k.lower() != b"authorization"]
+            await app({**scope, "headers": public}, receive, send_public)
+            return
+
         auth = [v for k, v in headers if k.lower() == b"authorization"]
         status = 401
         response_headers = [(b"cache-control", b"no-store")]

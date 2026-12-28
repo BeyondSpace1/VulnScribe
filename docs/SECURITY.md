@@ -74,7 +74,16 @@ reuse its grants until expiry (default 300 seconds, maximum 900) or shutdown.
 Stop the instance to revoke early. Each instance issues a distinct credential.
 The launcher chooses scan.code or scan.http for the corresponding POST scan
 (including its supported output formats), and report.markdown for rendering
-supplied results. All other HTTP routes are denied, including the browser UI.
+supplied results. By default the adapter denies all other HTTP routes.
+
+A trusted launcher may opt into `create_session(app, grants, browser=True)`.
+Only GET requests to /, /health, /static/app.js and /static/app.css can then
+pass without credentials. The health response signals the token prompt.
+Enter the credential only in the trusted local page. The page sends it in
+the Authorization header on same-origin POSTs and refuses redirects.
+Clearing the field removes the token from the page input. It does not revoke
+the session or erase displayed results. Close the tab after use. JSON download
+is local. Markdown rendering requires the report.markdown capability.
 The existing host, origin and request limits still apply.
 
 This adapter does not authenticate an OS user, provision a launcher, or change

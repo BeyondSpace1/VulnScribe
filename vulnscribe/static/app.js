@@ -141,6 +141,37 @@
     byId("results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  const tokenField = byId("session-token");
+  let protectedMode = false;
+  function forgetToken() { tokenField.value = ""; }
+  forgetToken();
+  window.addEventListener("pagehide", forgetToken);
+  byId("forget-token").addEventListener("click", () => {
+    forgetToken();
+    tokenField.focus();
+  });
+
+  async function postLocal(url, options) {
+    if (!await health) throw new Error("Session check unavailable. Reload before scanning.");
+    if (protectedMode) {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(tokenField.value)) {
+        tokenField.focus();
+        throw new Error("Enter the 43-character token from your local launcher.");
+      }
+      options.headers.Authorization = "Bearer " + tokenField.value;
+    }
+    const response = await fetch(url, { ...options, mode: "same-origin", redirect: "error" });
+    if (response.status === 401) {
+      forgetToken();
+      tokenField.focus();
+      throw new Error("Session rejected. Check your token or restart an expired session.");
+    }
+    if (response.status === 403) {
+      throw new Error("Access denied. Check the local address and session permissions.");
+    }
+    return response;
+  }
+
   async function submitScan(url, payload, button) {
     if (state.busy) return;
     state.busy = true;
@@ -155,7 +186,7 @@
     button.disabled = true;
     setStatus("Scanning supplied input", "Sending text to the local VulnScribe API…", "loading", true);
     try {
-      const response = await fetch(url, {
+      const response = await postLocal(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(payload),
@@ -262,7 +293,7 @@
     state.busy = true;
     button.disabled = true;
     try {
-      const response = await fetch("/api/v1/reports/markdown", {
+      const response = await postLocal("/api/v1/reports/markdown", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "text/markdown" },
         body: JSON.stringify(state.result),
@@ -283,17 +314,24 @@
     }
   });
 
-  fetch("/health", { credentials: "same-origin", cache: "no-store" })
+  const health = fetch("/health", { credentials: "same-origin", cache: "no-store" })
     .then((response) => {
       if (!response.ok) throw new Error("Health endpoint unavailable");
+      protectedMode = response.headers.get("X-VulnScribe-Session") === "required";
+      byId("session-entry").hidden = !protectedMode;
+      byId("access-mode").textContent = protectedMode
+        ? "Token required for scans and Markdown exports. Clear it when finished."
+        : "Local preview without session authentication. Use only on a trusted device.";
       return response.json();
     })
     .then((data) => {
       const version = data.version || "development";
       byId("version-label").textContent = "v" + version;
       byId("footer-version").textContent = "v" + version;
+      return true;
     })
     .catch(() => {
+      byId("access-mode").textContent = "Session check unavailable. Reload before scanning.";
       byId("version-label").textContent = "local preview";
       byId("footer-version").textContent = "local preview";
     });
