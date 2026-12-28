@@ -29,6 +29,9 @@ release (every distribution), shared (additional multi-user controls), and
 research (isolated optional research, separately authorized). All applicable
 requirements compose; release controls do not replace local controls.
 
+[Restricted evidence and independent recovery](RESTRICTED_STORAGE.md) specifies
+proposed access rules, retention decisions and recovery exercises for ZT-DES-003.
+
 ## Trust boundaries and data flow
 
 ```mermaid
