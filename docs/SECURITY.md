@@ -58,3 +58,25 @@ file with POSIX owner-only permissions. Use JSON or Markdown for original
 Unicode evidence. The caller chooses an access-controlled directory; PDF files
 are not encrypted, signed, or guaranteed confidential. PDF is not an API or
 web/CLI export format in this preview.
+
+## Optional local API session (ZT-DES-002)
+
+A trusted in-process launcher can call
+`protected, token = create_session(app, {"scan.code"}, lifetime=300)` using
+`vulnscribe.security.session.create_session` and `vulnscribe.api.main.app`.
+Serve only the returned callable on loopback at the root. Running the original
+app alongside it would leave an unprotected path. Keep the token in memory,
+pass it privately to the intended client, and exclude credentials from logs,
+URLs and reports. Send one `Authorization: Bearer <token>` header per request.
+
+The credential identifies one session by possession. Anyone holding it can
+reuse its grants until expiry (default 300 seconds, maximum 900) or shutdown.
+Stop the instance to revoke early. Each instance issues a distinct credential.
+The launcher chooses scan.code or scan.http for the corresponding POST scan
+(including its supported output formats), and report.markdown for rendering
+supplied results. All other HTTP routes are denied, including the browser UI.
+The existing host, origin and request limits still apply.
+
+This adapter does not authenticate an OS user, provision a launcher, or change
+the default preview, CLI or direct service calls. It provides no worker isolation
+or remote deployment approval.
