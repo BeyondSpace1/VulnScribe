@@ -6,6 +6,25 @@
 
 ## Product intent
 
+D-015 defines the target as a **Unified Security Assessment and Remediation Framework**.
+The local preview reviews supplied source snippets and HTTP responses. A finding
+is a candidate for human review. It does not establish exploitability or authorize
+changes to a system.
+
+The proposed workflow records authorized scope, collects the minimum evidence,
+links each finding to its source and confidence, explains corrective options,
+and compares a repeat assessment with the original evidence. Missing evidence
+or an unsupported platform must remain visible as a coverage gap.
+
+Future Windows, macOS and Linux adapters would expose their supported checks
+and required permissions individually. Keep policy and reporting in the modular
+monolith. Require OS isolation and resource limits before enabling workers for
+untrusted inputs. Keep evidence local by default, minimize retention and redact
+exports. Optional AI may explain findings with explicit consent. Core checks
+must work offline without AI. Model output cannot grant access or declare a fix
+verified. Limit research to authorized, isolated fixtures and reviewed datasets.
+See [D-015](DECISIONS.md) and the [roadmap](ROADMAP.md).
+
 VulnScribe is intended to be a modular, evidence-first vulnerability-analysis platform. It helps a developer or security reviewer examine authorized artifacts, understand why a rule emitted a candidate finding, and review that evidence in a reproducible report. The product should support sound human security judgment, not replace it with confident-looking but unsubstantiated conclusions.
 
 The governing product promise is: **make candidate security findings understandable, evidence-backed, and honest about uncertainty.**

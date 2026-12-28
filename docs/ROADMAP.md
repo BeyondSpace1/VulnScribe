@@ -2,6 +2,20 @@
 
 All milestones below are **PROPOSED** unless explicitly approved in the decision log. They are outcome gates, not delivery dates, commitments, or declarations of implemented features. Advancement requires evidence from review and verification.
 
+## D-015 product direction
+
+The Unified Security Assessment and Remediation Framework has three proposed
+acceptance criteria for future work. Existing priorities and approvals stand.
+
+- Demonstrate traceability from supplied evidence to a reviewed recommendation
+  and a repeat check that distinguishes resolved, persistent and unknown results.
+- Validate each platform adapter independently with authorized fixtures, denied
+  permissions, worker isolation tests and explicit coverage limits.
+- Verify offline operation with AI disabled and test consent and redaction
+  before considering any optional external processing.
+
+These proposals do not clear the [PR #17 release blocker](https://github.com/BeyondSpace1/VulnScribe/issues/19).
+
 ## V0.1 — Reliable MVP baseline (PROPOSED)
 
 **Intent:** make the current narrow MVP reproducible and verifiable before expanding scope.

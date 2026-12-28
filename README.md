@@ -2,6 +2,8 @@
 
 > **Secure Preview candidate:** `0.2.0-alpha.2` (Python package version `0.2.0a2`). Published preview remains alpha.1 until owner-approved release.
 
+**Product direction** — VulnScribe aims to become a Unified Security Assessment and Remediation Framework. The [project context](docs/PROJECT_CONTEXT.md#product-intent) separates that goal from today's supported features.
+
 Local-first, evidence-first vulnerability analysis preview. Use the browser interface or CLI to scan supported source snippets and supplied raw HTTP responses, review candidate findings, and export JSON/Markdown reports. Secure Preview adds local access checks, shared scan admission, best-effort evidence masking and report-origin labels.
 
 **Safety boundary:** this version does not contact live targets, execute uploaded code, clone repositories, or perform active tests. Only analyze artifacts you are authorized to handle. Findings are candidates, not proof of exploitability.
