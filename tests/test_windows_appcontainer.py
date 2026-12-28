@@ -137,7 +137,7 @@ def probe_appcontainer(*, exercise=False):
                 raise PilotError("MSVC environment unavailable")
             (work / "build.cmd").write_text(
                 f'@call "{vc}" >nul || exit /b 1\n'
-                'cl /nologo /MT /W4 check.c ws2_32.lib delayimp.lib /Fe:check.exe /link /DELAYLOAD:ws2_32.dll\n', encoding="ascii"
+                'cl /nologo /MT /W4 check.c ws2_32.lib delayimp.lib /Fe:check.exe /link /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup /DELAYLOAD:ws2_32.dll\n', encoding="ascii"
             )
             subprocess.run([os.path.join(system, "cmd.exe"), "/d", "/c", "build.cmd"],
                            cwd=work, check=True, timeout=60)
@@ -170,7 +170,7 @@ def probe_appcontainer(*, exercise=False):
         with _job(kernel) as job:
             _require(api.CreateProcessAsUserW(
                 filtered,
-                executable, cmd, None, None, False, 0x00080404 | subprocess.CREATE_NO_WINDOW,
+                executable, cmd, None, None, False, 0x00080404 | (0 if exercise else subprocess.CREATE_NO_WINDOW),
                 env, str(program) if exercise else system, ct.byref(startup), ct.byref(info),
             ))
             stack.callback(close, info.process)
