@@ -98,8 +98,11 @@ code (48 random bits) can be exchanged once within 120 seconds, with five
 attempts. The exchange checks the exact host and origin and accepts the code
 only in a POST header. The browser keeps the returned credential in memory.
 The launcher grants both scan types and Markdown rendering for 15 minutes
-from startup. Disconnect drops the page credential. Stop the process to revoke
-the session. Reloading requires a new launcher instance.
+from startup. Disconnect clears the paired page credential and sends an
+authenticated POST to /session/revoke. A 204 confirms server-side revocation
+for subsequent requests to that instance. In-flight work and displayed
+results can remain. If unconfirmed, stop the launcher with Ctrl+C.
+Closing the page alone does not guarantee revocation. Reloading requires a new launcher instance.
 
 Use a trusted terminal and browser. Terminal scrollback, extensions, local
 malware or a compromised browser can disclose credentials. A local process can

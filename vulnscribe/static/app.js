@@ -177,11 +177,28 @@
   });
   forgetToken();
   window.addEventListener("pagehide", forgetToken);
-  byId("forget-token").addEventListener("click", () => {
+  byId("forget-token").addEventListener("click", async () => {
+    const credential = sessionKey;
     forgetToken();
     if (pairing && tokenField.hidden) {
       byId("session-entry").hidden = true;
-      byId("access-mode").textContent = "Disconnected. Restart the launcher for a new session.";
+      const status = byId("access-mode");
+      status.textContent = "Disconnecting…";
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        if (!credential) throw new Error();
+        const response = await fetch("/session/revoke", {
+          method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+          headers: { Authorization: "Bearer " + credential }, signal: controller.signal
+        });
+        if (response.status !== 204) throw new Error();
+        status.textContent = "Session revoked. Restart the launcher for a new session.";
+      } catch {
+        status.textContent = "Revocation unconfirmed. Stop the launcher with Ctrl+C.";
+      } finally {
+        clearTimeout(timer);
+      }
     } else tokenField.focus();
   });
 

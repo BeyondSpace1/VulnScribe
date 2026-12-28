@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 import time
+from threading import Event
 
 _ACTIONS = {
     "/api/v1/scans/code": "scan.code",
@@ -22,6 +23,7 @@ def create_session(app, capabilities, *, lifetime=300, browser=False):
         raise ValueError("Expected a lifetime of 1 to 900 seconds")
     credential = secrets.token_urlsafe(32)
     digest = hashlib.sha256(credential.encode("ascii")).digest()
+    revoked = Event()
     expires = time.monotonic() + lifetime
 
     async def protected(scope, receive, send):
@@ -60,8 +62,22 @@ def create_session(app, capabilities, *, lifetime=300, browser=False):
             and auth[0].startswith(b"Bearer ")
             and len(auth[0]) == 50
             and secrets.compare_digest(hashlib.sha256(auth[0][7:]).digest(), digest)
+            and not revoked.is_set()
             and time.monotonic() < expires
         ):
+            if (
+                browser
+                and scope.get("method") == "POST"
+                and scope.get("path") == "/session/revoke"
+                and not scope.get("root_path")
+                and not scope.get("query_string")
+            ):
+                revoked.set()
+                await send({
+                    "type": "http.response.start", "status": 204, "headers": response_headers
+                })
+                await send({"type": "http.response.body", "body": b""})
+                return
             if (
                 scope.get("method") == "POST"
                 and not scope.get("root_path")

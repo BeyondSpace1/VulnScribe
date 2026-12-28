@@ -38,3 +38,25 @@ def test_launcher_lockout_and_expiry():
     with patch("vulnscribe.launcher.time") as clock:
         clock.monotonic.return_value = float("inf")
         assert fresh.post("/session/pair", headers=PAIR).status_code == 403
+
+
+def test_disconnect_revokes_only_the_authenticated_session():
+    browser = client()
+    other = client()
+    token = browser.post("/session/pair", headers=PAIR).text
+    separate = other.post("/session/pair", headers=PAIR).text
+    endpoint = "/session/revoke"
+    assert browser.post(endpoint).status_code == 401
+    assert browser.post(endpoint, headers={"Authorization": "Bearer " + separate}).status_code == 401
+    browser.headers["Authorization"] = "Bearer " + token
+    assert browser.get(endpoint).status_code == 403
+    assert browser.post(endpoint + "?extra=1").status_code == 403
+    response = browser.post(endpoint)
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+    for path in (endpoint, "/api/v1/scans/code", "/api/v1/scans/http", "/api/v1/reports/markdown"):
+        assert browser.post(path).status_code == 401
+    assert browser.post("/session/pair", headers=PAIR).status_code == 403
+    other.headers["Authorization"] = "Bearer " + separate
+    assert other.post(endpoint).status_code == 204
