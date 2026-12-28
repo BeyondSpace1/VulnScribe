@@ -106,6 +106,15 @@ individual capabilities, privilege set, thread impersonation state, ACLs
 or network denial. Verify those independently with a dedicated Windows
 fixture before integration. The helper cannot enable dispatch.
 
+## Windows CI scope
+
+The Windows worker pilot runs synthetic unittest cases on a standard
+windows-2022 x64 runner under Python 3.12. It checks the empty native Job
+Object and the rejection of the runner's ordinary process identity.
+Other token responses are simulated. A passing job cannot qualify a
+restricted worker, demonstrate process confinement or clear the release hold.
+No scan input, uploaded artifact or repository secret is required.
+
 ## Additional checks before integration
 
 The Windows token check requires an empty TokenCapabilities list. An

@@ -1,3 +1,5 @@
+import ctypes as ct
+import os
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -91,3 +93,19 @@ class TokenTests(unittest.TestCase):
         for invalid in (0, -1, True, 2**64 - 1):
             with patch.object(sys, "platform", "win32"), self.assertRaises(token.PilotError):
                 token.check_worker_token(invalid)
+
+
+@unittest.skipUnless(sys.platform == "win32" and ct.sizeof(ct.c_void_p) == 8, "Windows x64")
+class NativeIdentityTests(unittest.TestCase):
+    def test_ordinary_process_is_not_a_worker(self):
+        kernel = ct.WinDLL("kernel32.dll", use_last_error=True)
+        kernel.OpenProcess.argtypes = [ct.c_uint32, ct.c_int, ct.c_uint32]
+        kernel.OpenProcess.restype = ct.c_void_p
+        kernel.CloseHandle.argtypes = [ct.c_void_p]
+        process = kernel.OpenProcess(0x1000, False, os.getpid())
+        self.assertTrue(process)
+        try:
+            with self.assertRaisesRegex(token.PilotError, "Restricting SIDs required"):
+                token.check_worker_token(process)
+        finally:
+            self.assertTrue(kernel.CloseHandle(process))
