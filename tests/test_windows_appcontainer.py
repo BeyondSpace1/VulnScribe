@@ -1,12 +1,15 @@
-"""Synthetic Windows AppContainer identity test. Never resumes the child."""
+"""Synthetic Windows AppContainer identity test. Only the fixed denial fixture may run."""
 
 import ctypes as ct
 import os
 import secrets
+import socket
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import ExitStack
+from pathlib import Path
 
 from vulnscribe.security.windows_job import _assign, _job, _kernel
 from vulnscribe.security.windows_restricted import (
@@ -51,7 +54,7 @@ def _verify_identity(api, token, expected):
         raise PilotError("Unexpected capabilities")
 
 
-def probe_appcontainer():
+def probe_appcontainer(*, exercise=False):
     kernel = _kernel()
     import _winapi
 
@@ -118,7 +121,43 @@ def probe_appcontainer():
         info = _Process()
         system = _directory(kernel.GetSystemDirectoryW)
         executable = os.path.join(system, "whoami.exe")
-        cmd = ct.create_unicode_buffer(subprocess.list2cmdline([executable]))
+        args = [executable]
+        if exercise:
+            work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            marker = work / "private.txt"
+            marker.write_bytes(b"synthetic")
+            with marker.open("r+b") as control:
+                if control.read() != b"synthetic":
+                    raise PilotError("Missing marker")
+            source = Path(__file__).parent / "fixtures" / "windows_access.c"
+            (work / "check.c").write_bytes(source.read_bytes())
+            tools = Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio/2022/Enterprise"
+            vc = tools / "VC/Auxiliary/Build/vcvars64.bat"
+            if not vc.is_file():
+                raise PilotError("MSVC environment unavailable")
+            (work / "build.cmd").write_text(
+                f'@call "{vc}" >nul || exit /b 1\n'
+                'cl /nologo /MT /W4 check.c ws2_32.lib /Fe:check.exe\n', encoding="ascii"
+            )
+            subprocess.run([os.path.join(system, "cmd.exe"), "/d", "/c", "build.cmd"],
+                           cwd=work, check=True, timeout=60)
+            executable = str(work / "check.exe")
+            sid_text = ct.c_wchar_p()
+            api.ConvertSidToStringSidW.argtypes = [_H, _P(ct.c_wchar_p)]
+            _require(api.ConvertSidToStringSidW(sid, ct.byref(sid_text)))
+            kernel.LocalFree.argtypes = [_H]
+            kernel.LocalFree.restype = _H
+            stack.callback(kernel.LocalFree, sid_text)
+            subprocess.run([os.path.join(system, "icacls.exe"), executable, "/grant",
+                            f"*{sid_text.value}:(RX)"], check=True, timeout=10)
+            listener = stack.enter_context(socket.socket())
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(2)
+            listener.settimeout(3)
+            with socket.create_connection(listener.getsockname(), timeout=3):
+                listener.accept()[0].close()
+            args = [executable, str(marker), str(listener.getsockname()[1])]
+        cmd = ct.create_unicode_buffer(subprocess.list2cmdline(args))
         root = _directory(kernel.GetSystemWindowsDirectoryW)
         paths = {key: os.environ[key] for key in (
             "APPDATA", "LOCALAPPDATA", "ProgramData", "TEMP", "TMP", "USERPROFILE",
@@ -146,6 +185,23 @@ def probe_appcontainer():
             _verify_identity(api, token, expected)
             if _winapi.WaitForSingleObject(info.process, 0) != _winapi.WAIT_TIMEOUT:
                 raise PilotError("Unexpected child exit")
+            if exercise:
+                kernel.ResumeThread.argtypes = [_H]
+                if kernel.ResumeThread(info.thread) != 1:
+                    raise PilotError("Unexpected suspension count")
+                if _winapi.WaitForSingleObject(info.process, 8000) != 0:
+                    raise PilotError("Access probe timed out")
+                code = _winapi.GetExitCodeProcess(info.process)
+                if code != 73:
+                    raise PilotError(f"Access check failed: {code}")
+                listener.setblocking(False)
+                try:
+                    peer, _ = listener.accept()
+                except BlockingIOError:
+                    pass
+                else:
+                    peer.close()
+                    raise PilotError("Unexpected loopback connection")
         if _winapi.WaitForSingleObject(info.process, 5000) != 0:
             raise PilotError("Job cleanup unconfirmed")
 
@@ -154,3 +210,6 @@ def probe_appcontainer():
 class AppContainerTests(unittest.TestCase):
     def test_suspended_appcontainer_identity(self):
         probe_appcontainer()
+
+    def test_effective_denials(self):
+        probe_appcontainer(exercise=True)
