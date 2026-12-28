@@ -10,7 +10,15 @@ from contextlib import ExitStack
 
 from vulnscribe.security.windows_job import _assign, _job, _kernel
 from vulnscribe.security.windows_restricted import (
-    _D, _H, _P, _Process, _Startup, _bind, _cleanup, _directory, _require,
+    _D,
+    _H,
+    _P,
+    _bind,
+    _cleanup,
+    _directory,
+    _Process,
+    _require,
+    _Startup,
 )
 from vulnscribe.security.windows_token import _flag
 from vulnscribe.security.worker_probe import PilotError
