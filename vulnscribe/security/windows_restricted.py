@@ -82,7 +82,8 @@ def probe_restricted_child():
             stack.callback(close, result)
             return result
 
-        source = token(kernel.GetCurrentProcess(), 0x000A)
+        # The restricted handle inherits assignment, duplication and query rights.
+        source = token(kernel.GetCurrentProcess(), 0x0001 | 0x0002 | 0x0008)
         admin, users = ct.create_string_buffer(68), ct.create_string_buffer(68)
         for kind, buf in ((26, admin), (27, users)):
             _require(api.CreateWellKnownSid(kind, None, buf, ct.byref(_D(len(buf)))))
