@@ -64,7 +64,11 @@ def test_markdown_export_rejects_malformed_scan_result():
 def test_new_scan_clears_previous_result_before_request():
     script = client.get("/static/app.js").text
     start = script.index("async function submitScan")
-    fetch = script.index("await fetch(url", start)
+    fetch = script.index("await postLocal(url", start)
+    helper = script.index("async function postLocal")
+    assert "await fetch(url" in script[helper:start]
+    assert 'redirect: "error"' in script[helper:start]
+    assert 'mode: "same-origin"' in script[helper:start]
     assert "state.result = null;" in script[start:fetch]
     assert 'byId("download-json").disabled = true;' in script[start:fetch]
     assert 'byId("download-markdown").disabled = true;' in script[start:fetch]
