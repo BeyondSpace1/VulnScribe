@@ -134,6 +134,9 @@ research publication. Advanced quantum/AI capabilities and fundamental
 cryptanalytic breakthroughs are uncertain; design for containment and migration.
 Already-exposed data cannot be made confidential again by re-encryption.
 
+The [worker isolation pilot](WORKER_ISOLATION.md) defines the proposed B3
+boundary, failure handling and evidence required before enabling it.
+
 ## Platform adapters and acceptance
 
 | Prospective platform | Required adapter responsibilities (not implemented) |
