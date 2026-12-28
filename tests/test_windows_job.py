@@ -68,3 +68,25 @@ class WindowsJobTests(unittest.TestCase):
         else:
             with self.assertRaises(job.PilotError):
                 job.probe()
+
+
+class JobProcessTests(unittest.TestCase):
+    def test_assignment_failure(self):
+        api = Mock()
+        api.AssignProcessToJobObject.return_value = False
+        with self.assertRaisesRegex(job.PilotError, "assignment"):
+            job._assign(api, 1, 2)
+        api.IsProcessInJob.assert_not_called()
+
+    def test_unconfirmed_membership(self):
+        api = Mock()
+        with self.assertRaisesRegex(job.PilotError, "membership"):
+            job._assign(api, 1, 2)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_assigned_process_exits(self):
+        job.probe_process(resume=True)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_close_terminates_suspended_process(self):
+        job.probe_process(resume=False)

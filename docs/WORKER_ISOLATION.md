@@ -111,6 +111,12 @@ fixture before integration. The helper cannot enable dispatch.
 The Windows worker pilot runs synthetic unittest cases on a standard
 windows-2022 x64 runner under Python 3.12. It checks the empty native Job
 Object and the rejection of the runner's ordinary process identity.
+Two additional native cases use CPython's Windows process API to launch a
+fixed synthetic child suspended with handle inheritance disabled. Job limits
+and membership must be verified before resuming. One case checks a known
+exit code. The other keeps the child suspended and checks termination after
+closing the job. Both use the runner identity. No restricted token is issued,
+no input is accepted and no real scanner is connected.
 Other token responses are simulated. A passing job cannot qualify a
 restricted worker, demonstrate process confinement or clear the release hold.
 No scan input, uploaded artifact or repository secret is required.
