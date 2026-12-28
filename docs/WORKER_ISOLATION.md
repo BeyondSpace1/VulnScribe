@@ -126,15 +126,22 @@ No scan input, uploaded artifact or repository secret is required.
 A separate Windows test creates a restricted primary token with maximum
 privileges disabled, Administrators marked deny-only and Builtin Users as
 a restricting SID. The fixed System32 image remains suspended. The test checks
-job membership, the exact Builtin Users restricting SID and enabled privileges on the
+job membership, restricting SID presence and enabled privileges on the
 child token, allowing only the traversal privilege. It requires termination
-on job closure. Windows directory APIs supply the system image location and
-child SystemRoot. Cleanup requires a confirmed exit, including on failure.
-No ordinary-token retry is permitted.
+on job closure. No ordinary-token retry is permitted.
 
 This is a filtered version of the runner identity. It does not establish
 AppContainer membership, a separate account, filesystem or network denial,
 or successful execution under the restricted token.
+
+## Suspended AppContainer fixture
+
+The Windows test derives a fresh package SID without creating a persistent
+profile. It requests no capabilities and checks the suspended child's actual
+AppContainer flag, package SID, capability count, elevation and UI access.
+The fixture assigns the child to a verified Job Object and checks exit on
+closure. It remains separate from the restricted-token fixture. Neither
+fixture executes a scan or demonstrates effective file and network denial.
 
 ## Additional checks before integration
 
