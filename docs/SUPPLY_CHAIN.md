@@ -60,3 +60,7 @@ diffs, then commit them in the same PR. Do not use unreviewed automatic lock
 updates or bypass a failed hash, missing wheel, advisory or test gate. Direct
 requirement upgrades that remain compatible with existing pinned packages may
 not change the lock until an intentional update is reviewed. No release yet.
+
+## Phase 1.3A: reviewed modern interpreter candidate locks
+
+Nine candidate Linux locks from runtime evaluation run 51922900737 were reviewed and added to the previous six. Compatibility checks now span five standard CPython versions, retaining the eight existing required job names. See RUNTIME_SECURITY.md for reviewed exact interpreter patches, native inventory and the native release blocker. The native runtime is not cleared merely by successful hash-locked package audits.

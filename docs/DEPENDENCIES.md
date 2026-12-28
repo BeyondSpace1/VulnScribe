@@ -29,7 +29,7 @@ reproducible builds or absence of vulnerable dependencies until verified.
 ## Phase 1.1 dependency security
 
 The dependency-security workflow resolves separate runtime, development and
-PDF environments on Linux for both Python versions. It checks known advisory
+PDF environments on Linux for five reviewed Python versions. It checks known advisory
 data without re-resolving exact installed versions, then validates and retains
 a CycloneDX inventory for successful jobs. This is not a lockfile, a license
 audit or a comprehensive supply-chain security assessment. See
@@ -44,7 +44,9 @@ Re-audit all scopes; constraint changes alone do not establish remediation.
 
 ## Reviewed Linux CI wheel locks
 
-See `locks/` and SUPPLY_CHAIN.md for the six version- and SHA-256-pinned
+See `locks/` and SUPPLY_CHAIN.md for the fifteen version- and SHA-256-pinned
 scope files. CI enforcement is under verification; other platforms and
 user installation remain unlocked. Package version ranges in pyproject.toml
 continue to describe compatibility, not an enforced install lock.
+
+Phase 1.3A adds reviewed Linux x86-64 wheel locks for standard CPython 3.13–3.15 using the same existing exact package versions. The CPython and native library security baseline is documented in [RUNTIME_SECURITY.md](RUNTIME_SECURITY.md). The native release gate is currently blocked; dependency audits alone do not clear that blocker.

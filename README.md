@@ -46,7 +46,7 @@ flowchart LR
 The dashed relationship is a design direction, not an implemented runtime isolation boundary. Read the [security model](docs/SECURITY.md) for limitations.
 
 ## Requirements
-Python 3.11+
+Python 3.11–3.15 (3.14 preferred for development; see [runtime security policy](docs/RUNTIME_SECURITY.md) for exact Linux CI baselines and current native release blocker).
 
 ## Install (Windows PowerShell)
 ```powershell
