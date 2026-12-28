@@ -101,7 +101,13 @@ def probe_appcontainer():
         system = _directory(kernel.GetSystemDirectoryW)
         executable = os.path.join(system, "whoami.exe")
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline([executable]))
-        env = ct.create_unicode_buffer("SystemRoot=" + _directory(kernel.GetSystemWindowsDirectoryW) + "\0")
+        root = _directory(kernel.GetSystemWindowsDirectoryW)
+        paths = {key: os.environ[key] for key in (
+            "APPDATA", "LOCALAPPDATA", "ProgramData", "TEMP", "TMP", "USERPROFILE",
+        )}
+        paths.update(SystemRoot=root, windir=root, SystemDrive=os.path.splitdrive(root)[0])
+        entries = [f"{key}={paths[key]}" for key in sorted(paths, key=str.casefold)]
+        env = ct.create_unicode_buffer("\0".join(entries) + "\0")
         with _job(kernel) as job:
             _require(kernel.CreateProcessW(
                 executable, cmd, None, None, False, 0x00080404 | subprocess.CREATE_NO_WINDOW,
