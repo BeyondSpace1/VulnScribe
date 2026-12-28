@@ -14,7 +14,7 @@ def request(app, token=None, path="/api/v1/scans/code", extra=(), **changes):
     headers = [(b"host", b"localhost"), (b"x-role", b"admin"), *extra]
     if token:
         headers.append((b"authorization", b"Bearer " + token.encode()))
-    scope = dict(type="http", path=path, method="POST", headers=headers)
+    scope = {"type": "http", "path": path, "method": "POST", "headers": headers}
     messages = []
 
     async def send(message):
@@ -43,15 +43,15 @@ class SessionTests(unittest.TestCase):
             "scan.http": "/api/v1/scans/http",
             "report.markdown": "/api/v1/reports/markdown",
         }
-        for grant in routes:
+        for grant, granted_path in routes.items():
             grants = [grant]
             app, token = create_session(downstream, grants)
             grants.extend(routes)
             for action, path in routes.items():
                 self.assertEqual(request(app, token, path), 204 if action == grant else 403)
             self.assertEqual(request(app, token, "/unknown"), 403)
-            self.assertEqual(request(app, token, routes[grant], method="GET"), 403)
-            self.assertEqual(request(app, token, routes[grant], root_path="/api"), 403)
+            self.assertEqual(request(app, token, granted_path, method="GET"), 403)
+            self.assertEqual(request(app, token, granted_path, root_path="/api"), 403)
 
     def test_expiry(self):
         app, token = create_session(downstream, ["scan.code"], lifetime=1)
