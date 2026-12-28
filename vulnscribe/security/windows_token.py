@@ -9,6 +9,7 @@ _QUERY = 0x0008
 _ELEVATION = 20
 _UI_ACCESS = 26
 _APP_CONTAINER = 29
+_CAPABILITIES = 30
 _WORD = ct.c_uint32
 _HANDLE = ct.c_void_p
 
@@ -35,6 +36,17 @@ def _inspect(api, kernel, process):
             raise PilotError("Elevated or UI-access token")
         if not _flag(api, token, _APP_CONTAINER):
             raise PilotError("AppContainer required")
+        # A zero-group TOKEN_GROUPS contains only the count and possible padding.
+        groups = (_WORD * 2)(0xFFFFFFFF, 0)
+        length = _WORD()
+        if (
+            not api.GetTokenInformation(
+                token, _CAPABILITIES, groups, ct.sizeof(groups), ct.pointer(length)
+            )
+            or length.value not in (4, 8)
+            or groups[0] != 0
+        ):
+            raise PilotError("Expected a verified empty capability list")
     finally:
         if not kernel.CloseHandle(token):
             raise PilotError("Token cleanup failed")

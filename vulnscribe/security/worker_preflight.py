@@ -70,3 +70,41 @@ def check_worker_snapshot(child, *, uid, gid):
         raise PilotError("Worker inspection unavailable") from None
     if child.poll() is not None:
         raise PilotError("Worker exited during inspection")
+
+
+def _limit(raw, maximum):
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 20 or not 0 < int(raw) <= maximum:
+        raise PilotError("Invalid or excessive cgroup limit")
+    return int(raw)
+
+
+def check_cgroup(child, directory):
+    """Inspect a trusted broker-selected cgroup v2 leaf for one stopped worker."""
+    if sys.platform != "linux" or child.poll() is not None:
+        raise PilotError("Live Linux worker required")
+    root = Path("/sys/fs/cgroup")
+    try:
+        leaf = directory.resolve(strict=True)
+        if leaf == root or not leaf.is_relative_to(root) or leaf != directory:
+            raise PilotError("Invalid worker cgroup")
+
+        def read(name):
+            return (leaf / name).read_text(encoding="ascii").strip()
+
+        if read("cgroup.type") != "domain" or read("cgroup.procs") != str(child.pid):
+            raise PilotError("Unexpected cgroup membership")
+        _limit(read("pids.max"), 1)
+        _limit(read("memory.max"), 128 << 20)
+        if read("memory.swap.max") != "0":
+            raise PilotError("Worker swap must be disabled")
+        fields = read("cpu.max").split()
+        if len(fields) != 2:
+            raise PilotError("Invalid CPU budget")
+        period = _limit(fields[1], 100_000)
+        _limit(fields[0], period)
+        if read("cgroup.procs") != str(child.pid) or child.poll() is not None:
+            raise PilotError("Worker membership changed")
+    except (OSError, UnicodeError, RuntimeError) as exc:
+        if isinstance(exc, PilotError):
+            raise
+        raise PilotError("Cgroup inspection unavailable") from None

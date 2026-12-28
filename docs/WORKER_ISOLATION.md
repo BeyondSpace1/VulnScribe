@@ -106,6 +106,26 @@ individual capabilities, privilege set, thread impersonation state, ACLs
 or network denial. Verify those independently with a dedicated Windows
 fixture before integration. The helper cannot enable dispatch.
 
+## Additional checks before integration
+
+The Windows token check requires an empty TokenCapabilities list. An
+unreadable list or unexpected length fails the check. This restrictive
+pilot policy does not verify package identity, resource ACLs, loopback
+exceptions or actual network isolation. Test those with a restricted
+native fixture before connecting the scanner.
+
+The standalone Linux check_cgroup reads a trusted, broker-created cgroup
+v2 directory under /sys/fs/cgroup. Supply a paused child and its dedicated
+leaf. The provisional synthetic profile permits one task, up to 128 MiB
+memory, no swap and at most one CPU worth of quota per period of at most
+100 ms. This rate limit differs from the child's total CPU time limit.
+The check rejects unlimited values and rechecks membership before returning.
+
+The test suite simulates cgroup files. The broker must still provision and
+own the hierarchy, prevent worker changes, verify the mount and delegation,
+and demonstrate kernel enforcement and cleanup on a dedicated host.
+Neither snapshot authorizes dispatch.
+
 ## Existing behavior and limits
 
 Each ScanService instance admits up to two jobs by default. Both scan methods

@@ -11,6 +11,7 @@ class TokenTests(unittest.TestCase):
         self.kernel = Mock()
         self.flags = {20: 0, 26: 0, 29: 1}
         self.size = 4
+        self.count = 0
 
         def acquire(process, access, out):
             self.assertEqual((process, access), (80, 8))
@@ -18,6 +19,11 @@ class TokenTests(unittest.TestCase):
             return True
 
         def query(handle, kind, value, capacity, length):
+            if kind == 30:
+                self.assertEqual(capacity, 8)
+                value[0] = self.count
+                length.contents.value = 8
+                return True
             self.assertEqual((handle.value, capacity), (96, 4))
             value.contents.value = self.flags[kind]
             length.contents.value = self.size
@@ -33,7 +39,7 @@ class TokenTests(unittest.TestCase):
         self.inspect()
         self.kernel.CloseHandle.assert_called_once()
         self.assertEqual(self.kernel.CloseHandle.call_args.args[0].value, 96)
-        self.assertEqual(self.api.GetTokenInformation.call_count, 3)
+        self.assertEqual(self.api.GetTokenInformation.call_count, 4)
 
     def test_rejects_unsafe_flags(self):
         for kind, value in ((20, 1), (26, 1), (29, 0), (29, 2)):
@@ -44,6 +50,12 @@ class TokenTests(unittest.TestCase):
             ):
                 self.inspect()
         self.assertEqual(self.kernel.CloseHandle.call_count, 4)
+
+    def test_capabilities_refused(self):
+        self.count = 1
+        with self.assertRaisesRegex(token.PilotError, "capability"):
+            self.inspect()
+        self.kernel.CloseHandle.assert_called_once()
 
     def test_unrestricted(self):
         self.api.IsTokenRestricted.return_value = 0
