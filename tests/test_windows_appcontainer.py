@@ -137,19 +137,21 @@ def probe_appcontainer(*, exercise=False):
                 raise PilotError("MSVC environment unavailable")
             (work / "build.cmd").write_text(
                 f'@call "{vc}" >nul || exit /b 1\n'
-                'cl /nologo /MT /W4 check.c ws2_32.lib /Fe:check.exe\n', encoding="ascii"
+                'cl /nologo /MT /W4 check.c ws2_32.lib delayimp.lib /Fe:check.exe /link /DELAYLOAD:ws2_32.dll\n', encoding="ascii"
             )
             subprocess.run([os.path.join(system, "cmd.exe"), "/d", "/c", "build.cmd"],
                            cwd=work, check=True, timeout=60)
-            executable = str(work / "check.exe")
+            program = work / "program"
+            program.mkdir()
+            executable = str((work / "check.exe").rename(program / "check.exe"))
             sid_text = ct.c_wchar_p()
             api.ConvertSidToStringSidW.argtypes = [_H, _P(ct.c_wchar_p)]
             _require(api.ConvertSidToStringSidW(sid, ct.byref(sid_text)))
             kernel.LocalFree.argtypes = [_H]
             kernel.LocalFree.restype = _H
             stack.callback(kernel.LocalFree, sid_text)
-            subprocess.run([os.path.join(system, "icacls.exe"), executable, "/grant",
-                            f"*{sid_text.value}:(RX)"], check=True, timeout=10)
+            subprocess.run([os.path.join(system, "icacls.exe"), str(program), "/grant",
+                            f"*{sid_text.value}:(OI)(CI)(RX)"], check=True, timeout=10)
             listener = stack.enter_context(socket.socket())
             listener.bind(("127.0.0.1", 0))
             listener.listen(2)
@@ -169,7 +171,7 @@ def probe_appcontainer(*, exercise=False):
             _require(api.CreateProcessAsUserW(
                 filtered,
                 executable, cmd, None, None, False, 0x00080404 | subprocess.CREATE_NO_WINDOW,
-                env, system, ct.byref(startup), ct.byref(info),
+                env, str(program) if exercise else system, ct.byref(startup), ct.byref(info),
             ))
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
