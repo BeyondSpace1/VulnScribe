@@ -158,7 +158,9 @@ def test_cli_rechecks_identity_before_export(tmp_path):
     from vulnscribe.cli.main import write_result
 
     report = tmp_path / "new" / "report.json"
-    with patch.object(os, "geteuid", return_value=os.getuid() + 1):
-        with pytest.raises(BadParameter, match="matching real"):
-            write_result(None, report, "json")
+    with (
+        patch.object(os, "geteuid", return_value=os.getuid() + 1),
+        pytest.raises(BadParameter, match="matching real"),
+    ):
+        write_result(None, report, "json")
     assert not report.parent.exists()
