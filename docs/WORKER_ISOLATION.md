@@ -125,7 +125,7 @@ No scan input, uploaded artifact or repository secret is required.
 
 A separate Windows test creates a restricted primary token with maximum
 privileges disabled, Administrators marked deny-only and Builtin Users as
-a restricting SID. The fixed interpreter remains suspended. The test checks
+a restricting SID. The fixed System32 image remains suspended. The test checks
 job membership, restricting SID presence and enabled privileges on the
 child token, allowing only the traversal privilege. It requires termination
 on job closure. No ordinary-token retry is permitted.

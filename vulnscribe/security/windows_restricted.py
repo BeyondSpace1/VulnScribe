@@ -3,7 +3,6 @@
 import ctypes as ct
 import os
 import subprocess
-import sys
 from contextlib import ExitStack
 
 from vulnscribe.security.windows_job import _assign, _job, _kernel
@@ -96,13 +95,15 @@ def probe_restricted_child():
         stack.callback(close, limited)
         info = _Process()
         startup = _Startup(ct.sizeof(_Startup))
-        cmd = ct.create_unicode_buffer(subprocess.list2cmdline([sys.executable, "-I", "-S", "-c", "pass"]))
+        system = os.path.join(os.environ["SystemRoot"], "System32")
+        executable = os.path.join(system, "whoami.exe")
+        cmd = ct.create_unicode_buffer(subprocess.list2cmdline([executable]))
         env = ct.create_unicode_buffer("SystemRoot=" + os.environ["SystemRoot"] + "\0")
         with _job(kernel) as job:
             _require(api.CreateProcessAsUserW(
-                limited, sys.executable, cmd, None, None, False,
+                limited, executable, cmd, None, None, False,
                 0x00000004 | 0x00000400 | subprocess.CREATE_NO_WINDOW,
-                env, os.path.dirname(sys.executable), ct.byref(startup), ct.byref(info),
+                env, system, ct.byref(startup), ct.byref(info),
             ))
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
