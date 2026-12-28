@@ -136,8 +136,8 @@ or successful execution under the restricted token.
 
 ## Suspended AppContainer fixture
 
-The Windows test derives a fresh package SID without creating a persistent
-profile. It requests no capabilities and checks the suspended child's actual
+The Windows test creates a uniquely named temporary profile and requires its
+deletion on exit. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
 The fixture assigns the child to a verified Job Object and checks exit on
 closure. It remains separate from the restricted-token fixture. Neither
