@@ -241,3 +241,14 @@ Do not infer a hard ceiling from an observed peak.
 Record the exact revision, platform, limits, measurements and reviewer.
 Use only synthetic data. Keep sensitive host evidence in approved restricted
 storage. This proposal does not authorize provisioning or release.
+
+## Shared synthetic pilot
+
+The existing Linux transient service child and Windows loopback test call
+`scripts.worker_pilot.run_pilot`. The caller must name the current platform.
+The dispatcher accepts no artifact, command or callback. It rejects overlapping
+calls within one interpreter and propagates native failures without fallback.
+On Linux keep using `python -m scripts.worker_cgroup_probe` for service setup.
+On Windows use the existing AppContainer test suite with the native compiler.
+A returned exercise name records completion only. It grants no scan permission.
+Separate processes still require aggregate resource controls before activation.

@@ -6,6 +6,7 @@ import sys
 import time
 from pathlib import Path
 
+from scripts.worker_pilot import run_pilot
 from vulnscribe.security.worker_preflight import check_cgroup
 from vulnscribe.security.worker_probe import PilotError
 
@@ -54,7 +55,7 @@ def main():
     if sys.platform != "linux" or not Path("/sys/fs/cgroup/cgroup.controllers").is_file():
         raise PilotError("Linux cgroup v2 required")
     if sys.argv[1:] == ["--child"]:
-        _exercise()
+        print(run_pilot("linux"))
         return
     if sys.argv[1:] or os.geteuid() == 0:
         raise PilotError("Run without arguments as an unprivileged user")
