@@ -142,9 +142,12 @@ AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
 MSVC test program. Only after job and token checks may that program run.
 It must receive access denied on read and write opens of a synthetic marker.
-The network case also requires WSAEACCES on socket creation or connection
-to a broker-owned IPv4 loopback listener. A timeout, initialization failure
-or refused connection fails the test. This does not cover external networks,
+The network case requires WSAEACCES or an explicit Windows Filtering
+Platform classifyDrop event with a nonzero filter ID matching the child
+source and listener destination ports. The event query restricts both
+addresses to IPv4 loopback and the protocol to TCP. A timeout alone,
+initialization failure or refused connection fails the test. A listener-side
+drop proves enforcement for that flow, not which policy caused it. This does not cover external networks,
 IPv6 or general filesystem policy. No scanner or user input runs here.
 
 ## Additional checks before integration

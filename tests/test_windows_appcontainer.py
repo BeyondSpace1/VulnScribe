@@ -195,24 +195,20 @@ def probe_appcontainer(*, exercise=False, network=False):
                 if _winapi.WaitForSingleObject(info.process, 35000 if network else 8000) != 0:
                     raise PilotError("Access probe timed out")
                 code = _winapi.GetExitCodeProcess(info.process)
-                if network and code == 10160:
-                    for side in ("local", "remote"):
-                        events = work / f"{side}.xml"
-                        subprocess.run([
-                            os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
-                            f"file={events}", "protocol=6",
-                            f"{side}port={listener.getsockname()[1]}", "timewindow=60",
-                        ], check=True, capture_output=True, timeout=15)
-                        tree = ET.parse(events)
-                        tags = {item.tag.split("}")[-1] for item in tree.iter()}
-                        print(side, "WFP fields:", sorted(tags)[:70])
-                        print("Drop events:", sum(
-                            item.text == "FWPM_NET_EVENT_TYPE_CLASSIFY_DROP" for item in tree.iter()
-                        ))
-                        print("Matching SID:", any(
-                            sid_text.value == item.text for item in tree.iter()
-                        ))
-                if code != (73 if network else 74):
+                if network and 65536 < code < 131072:
+                    source_port = code - 65536
+                    dest_port = listener.getsockname()[1]
+                    events = work / "loopback.xml"
+                    subprocess.run([
+                        os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
+                        f"file={events}", "protocol=6", "localaddr=127.0.0.1",
+                        "remoteaddr=127.0.0.1", f"localport={dest_port}",
+                        f"remoteport={source_port}", "timewindow=60",
+                    ], check=True, capture_output=True, timeout=15)
+                    if not _confirmed_drop(ET.parse(events).getroot(), dest_port, source_port):
+                        raise PilotError("Timeout without matching Windows filtering drop")
+                    print("Windows filtering drop confirmed for exact loopback TCP tuple")
+                elif code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
                 listener.setblocking(False)
                 try:
@@ -224,6 +220,37 @@ def probe_appcontainer(*, exercise=False, network=False):
                     raise PilotError("Unexpected loopback connection")
         if _winapi.WaitForSingleObject(info.process, 5000) != 0:
             raise PilotError("Job cleanup unconfirmed")
+
+
+def _confirmed_drop(root, destination, source):
+    for node in root.iter():
+        node.tag = node.tag.split("}")[-1]
+    for event in root.iter("item"):
+        header = event.find("header")
+        drop = event.find("classifyDrop")
+        if header is None or drop is None:
+            continue
+        if (
+            header.findtext("localPort", "").strip() == str(destination)
+            and header.findtext("remotePort", "").strip() == str(source)
+            and drop.findtext("filterId", "").strip().isdecimal()
+            and int(drop.findtext("filterId")) > 0
+        ):
+            return True
+    return False
+
+
+class DropEvidenceTests(unittest.TestCase):
+    def test_exact_flow_required(self):
+        root = ET.fromstring(
+            "<netEvents><item><header><localPort>1234</localPort>"
+            "<remotePort>5678</remotePort></header>"
+            "<classifyDrop><filterId>55</filterId></classifyDrop></item></netEvents>"
+        )
+        self.assertTrue(_confirmed_drop(root, 1234, 5678))
+        self.assertFalse(_confirmed_drop(root, 1234, 5679))
+        self.assertFalse(_confirmed_drop(root, 1235, 5678))
+        self.assertFalse(_confirmed_drop(ET.fromstring("<netEvents/>"), 1234, 5678))
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")

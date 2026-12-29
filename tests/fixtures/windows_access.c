@@ -25,7 +25,12 @@ int wmain(int argc, wchar_t **argv) {
     dst.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     int rc = connect(s, (struct sockaddr *)&dst, sizeof(dst));
     int error = rc == SOCKET_ERROR ? WSAGetLastError() : 0;
+    struct sockaddr_in source = {0};
+    int length = sizeof(source);
+    int local = getsockname(s, (struct sockaddr *)&source, &length);
     closesocket(s);
     WSACleanup();
+    if (error == WSAETIMEDOUT && local == 0 && source.sin_port != 0)
+        return 65536 + ntohs(source.sin_port);
     return error == WSAEACCES ? 73 : 100 + error;
 }
