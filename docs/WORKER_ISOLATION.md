@@ -168,6 +168,12 @@ unit requests a one-task limit, 25% CPU, 128 MiB memory and zero swap.
 The synthetic child verifies task rejection and CPU throttling using
 kernel counters. Memory and swap are checked by readback only.
 
+The Ubuntu CI job runs the same child in a temporary system service
+as the unprivileged runner, with a private network and read-only system
+directories. It checks kernel counters for task denial and CPU throttling.
+Memory and swap are configuration checks only. This synthetic job does
+not establish a production worker identity or authorize scan dispatch.
+
 The portable test suite simulates cgroup files. The broker must still provision and
 own the hierarchy, prevent worker changes, verify the mount and delegation,
 and demonstrate kernel enforcement and cleanup on a dedicated host.
