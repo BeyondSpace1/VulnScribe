@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -194,6 +195,19 @@ def probe_appcontainer(*, exercise=False, network=False):
                 if _winapi.WaitForSingleObject(info.process, 35000 if network else 8000) != 0:
                     raise PilotError("Access probe timed out")
                 code = _winapi.GetExitCodeProcess(info.process)
+                if network and code == 10160:
+                    events = work / "events.xml"
+                    subprocess.run([
+                        os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
+                        f"file={events}", "protocol=6", "remoteaddr=127.0.0.1",
+                        f"remoteport={listener.getsockname()[1]}", "timewindow=60",
+                    ], check=True, capture_output=True, timeout=15)
+                    tree = ET.parse(events)
+                    tags = {item.tag.split("}")[-1] for item in tree.iter()}
+                    print("WFP fields:", sorted(tags)[:70])
+                    print("Matching SID:", any(
+                        sid_text.value == item.text for item in tree.iter()
+                    ))
                 if code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
                 listener.setblocking(False)

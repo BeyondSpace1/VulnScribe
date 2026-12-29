@@ -1,0 +1,30 @@
+name: Linux worker pilot
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cgroup:
+    name: Linux synthetic cgroup enforcement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Run as the unprivileged runner in a transient service
+        run: |
+          test "$(id -u)" -ne 0
+          sudo -n /usr/bin/systemd-run --wait --collect --pipe \
+            --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" \
+            -p NoNewPrivileges=yes -p PrivateNetwork=yes -p ProtectSystem=strict \
+            -p TasksMax=1 -p MemoryMax=128M -p MemorySwapMax=0 -p CPUQuota=25% \
+            -p RuntimeMaxSec=15 -p TimeoutStopSec=3 \
+            /usr/bin/python3 -B -E -S -m scripts.worker_cgroup_probe --child
