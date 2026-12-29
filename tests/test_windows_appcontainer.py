@@ -201,9 +201,8 @@ def probe_appcontainer(*, exercise=False, network=False):
                     events = work / "loopback.xml"
                     subprocess.run([
                         os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
-                        f"file={events}", "protocol=6", "localaddr=127.0.0.1",
-                        "remoteaddr=127.0.0.1", f"localport={dest_port}",
-                        f"remoteport={source_port}", "timewindow=60",
+                        f"file={events}", "protocol=6", f"localport={dest_port}",
+                        "timewindow=60",
                     ], check=True, capture_output=True, timeout=15)
                     if not _confirmed_drop(ET.parse(events).getroot(), dest_port, source_port):
                         raise PilotError("Timeout without matching Windows filtering drop")
@@ -228,10 +227,19 @@ def _confirmed_drop(root, destination, source):
     for event in root.iter("item"):
         header = event.find("header")
         drop = event.find("classifyDrop")
+        if header is not None and drop is not None:
+            print("Loopback event checks:", [
+                header.findtext(key, "").strip() == value for key, value in (
+                    ("localAddrV4", "127.0.0.1"), ("remoteAddrV4", "127.0.0.1"),
+                    ("localPort", str(destination)), ("remotePort", str(source)),
+                )
+            ], drop.findtext("filterId", "").strip().isdecimal())
         if header is None or drop is None:
             continue
         if (
-            header.findtext("localPort", "").strip() == str(destination)
+            header.findtext("localAddrV4", "").strip() == "127.0.0.1"
+            and header.findtext("remoteAddrV4", "").strip() == "127.0.0.1"
+            and header.findtext("localPort", "").strip() == str(destination)
             and header.findtext("remotePort", "").strip() == str(source)
             and drop.findtext("filterId", "").strip().isdecimal()
             and int(drop.findtext("filterId")) > 0
@@ -243,7 +251,8 @@ def _confirmed_drop(root, destination, source):
 class DropEvidenceTests(unittest.TestCase):
     def test_exact_flow_required(self):
         root = ET.fromstring(
-            "<netEvents><item><header><localPort>1234</localPort>"
+            "<netEvents><item><header><localAddrV4>127.0.0.1</localAddrV4>"
+            "<remoteAddrV4>127.0.0.1</remoteAddrV4><localPort>1234</localPort>"
             "<remotePort>5678</remotePort></header>"
             "<classifyDrop><filterId>55</filterId></classifyDrop></item></netEvents>"
         )
