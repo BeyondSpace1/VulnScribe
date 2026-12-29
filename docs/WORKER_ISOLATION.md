@@ -252,3 +252,38 @@ On Linux keep using `python -m scripts.worker_cgroup_probe` for service setup.
 On Windows use the existing AppContainer test suite with the native compiler.
 A returned exercise name records completion only. It grants no scan permission.
 Separate processes still require aggregate resource controls before activation.
+
+## Service admission and security review
+
+Both ScanService entry points support `require_isolation=True`. This blocks
+registry execution even after a successful synthetic probe. Existing API and
+CLI defaults continue in process. No endpoint accepts a worker command.
+The Linux transport admits two probes per interpreter and rejects a third
+without waiting. Tests verify child exit, pipe closure and renewed admission.
+The existing deadline test covers forced process group termination.
+
+### Linux transport measurements
+
+Local Linux 6.18.64, Python 3.12.16, working changes based on 8778948.
+The benchmark runs five singles and three pairs per size. Size zero selects
+an unpadded ping. Larger requests add JSON whitespace only. Wire counts include
+the four-byte header. Every reply used 71 bytes. Times are medians in ms.
+
+| Request bytes | Single wall | Single CPU | Paired wall | Paired CPU | Max child RSS KiB |
+| --- | --- | --- | --- | --- | --- |
+| 71 | 83.11 | 81.26 | 63.04 | 59.69 | 12544 |
+| 132 | 81.97 | 80.15 | 129.27 | 124.54 | 12544 |
+| 260 | 119.75 | 118.46 | 125.62 | 122.40 | 12544 |
+
+All nine pairs overlapped by at least 52 ms. These measurements cover
+transport only and cannot establish an artifact capacity or host budget.
+
+### Activation decision
+
+Keep real dispatch disabled. The Linux filter and cgroup exercises run in
+separate processes. Windows denial evidence covers the fixed fixture only.
+Neither establishes confinement of a scanner with its dependencies.
+Per-process slots cannot enforce machine-wide admission. Before activation,
+verify aggregate limits, cancellation, crash and uncertain cleanup handling
+in the actual worker boundary, measure descriptor and process peaks and
+representative artifact loads on each platform, and obtain independent review.

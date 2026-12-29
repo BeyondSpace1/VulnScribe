@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from threading import BoundedSemaphore
 
 MAX_FRAME = 256
 
@@ -74,7 +75,22 @@ def _remaining(deadline):
     return seconds
 
 
-def probe():
+_slots = BoundedSemaphore(2)
+
+
+def probe(*, frame_size=0):
+    """Bound concurrent transport jobs within this interpreter."""
+    if type(frame_size) is not int or frame_size not in (0, 128, MAX_FRAME):
+        raise PilotError("Invalid synthetic size")
+    if not _slots.acquire(blocking=False):
+        raise PilotError("Probe capacity unavailable")
+    try:
+        return _exchange(frame_size)
+    finally:
+        _slots.release()
+
+
+def _exchange(frame_size):
     """Run a fixed child without accepting any artifact, command or user parameters."""
     if sys.platform != "linux":
         raise PilotError("Linux required")
@@ -86,7 +102,10 @@ def probe():
         close_fds=True, env={}, cwd="/", start_new_session=True,
     ) as child:
         try:
-            child.stdin.write(_frame(job, "ping"))
+            request = _frame(job, "ping")
+            if frame_size:
+                request = frame_size.to_bytes(4, "big") + request[4:].ljust(frame_size)
+            child.stdin.write(request)
             child.stdin.close()
             data = bytearray()
             with selectors.DefaultSelector() as poll:
@@ -103,6 +122,7 @@ def probe():
             if child.wait(timeout=_remaining(deadline)) != 0:
                 raise PilotError("Worker failed")
             _decode(data, "pong", job)
+            return len(request), len(data)
         except (OSError, subprocess.TimeoutExpired):
             raise PilotError("Transport failed") from None
         finally:
