@@ -6,7 +6,7 @@ from scripts import windows_broker_v2 as broker
 
 class BudgetTests(unittest.TestCase):
     def test_each_budget_field_required(self):
-        limits = broker._Limits()
+        limits = broker.jobs._Limits()
         limits.basic.flags = 0x230A
         limits.basic.active = 2
         limits.basic.process_time = 20_000_000

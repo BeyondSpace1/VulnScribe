@@ -10,48 +10,41 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from scripts.worker_admission import pilot_slot
-from vulnscribe.security.windows_job import (
-    _CPU_TICKS,
-    _EXTENDED,
-    _FLAGS,
-    _Limits,
-    _assign,
-    _kernel,
-)
+from vulnscribe.security import windows_job as jobs
 from vulnscribe.security.windows_restricted import _cleanup
 from vulnscribe.security.worker_probe import PilotError
 
 _PROCESS_MEMORY = 0x0100
-_POLICY = _FLAGS | _PROCESS_MEMORY
+_POLICY = jobs._FLAGS | _PROCESS_MEMORY
 
 
 def _validate(limits):
     if (
         limits.basic.flags != _POLICY or limits.basic.active != 2
-        or limits.basic.process_time != _CPU_TICKS
+        or limits.basic.process_time != jobs._CPU_TICKS
         or limits.process_memory != 48 << 20 or limits.job_memory != 56 << 20
     ):
         raise PilotError("Aggregate job policy mismatch")
 
 
 def _verify(api, job):
-    actual = _Limits()
+    actual = jobs._Limits()
     length = ct.c_uint32()
     if not api.QueryInformationJobObject(
-        job, _EXTENDED, ct.byref(actual), ct.sizeof(actual), ct.byref(length)
+        job, jobs._EXTENDED, ct.byref(actual), ct.sizeof(actual), ct.byref(length)
     ) or length.value != ct.sizeof(actual):
         raise PilotError("Aggregate job query failed")
     _validate(actual)
 
 
 def _configure(api, job):
-    limits = _Limits()
+    limits = jobs._Limits()
     limits.basic.flags = _POLICY
     limits.basic.active = 2
-    limits.basic.process_time = _CPU_TICKS
+    limits.basic.process_time = jobs._CPU_TICKS
     limits.process_memory = 48 << 20
     limits.job_memory = 56 << 20
-    if not api.SetInformationJobObject(job, _EXTENDED, ct.byref(limits), ct.sizeof(limits)):
+    if not api.SetInformationJobObject(job, jobs._EXTENDED, ct.byref(limits), ct.sizeof(limits)):
         raise PilotError("Aggregate job configuration failed")
     _verify(api, job)
 
@@ -115,7 +108,7 @@ def _exercise(api, executable):
             return process, thread
 
         def start(child):
-            _assign(api, job, child[0])
+            jobs._assign(api, job, child[0])
             if api.ResumeThread(child[1]) != 1:
                 raise PilotError("Worker resume failed")
 
@@ -133,12 +126,14 @@ def _exercise(api, executable):
         if win.WaitForSingleObject(ready, 4000) != 0:
             raise PilotError("First allocation unconfirmed")
         contender = spawn()
-        _assign(api, job, contender[0])
+        jobs._assign(api, job, contender[0])
         excess = spawn()
         if api.AssignProcessToJobObject(job, excess[0]):
             raise PilotError("Third process admitted")
-        if win.WaitForSingleObject(excess[0], 2000) != 0:
-            raise PilotError("Excess process termination unconfirmed")
+        error = ct.get_last_error()
+        _cleanup(win, excess[0])
+        if error != 1816:  # ERROR_NOT_ENOUGH_QUOTA
+            raise PilotError(f"Unexpected third assignment error {error}")
         if api.ResumeThread(contender[1]) != 1:
             raise PilotError("Second worker resume failed")
         expect(contender, 41)
@@ -153,7 +148,7 @@ def _exercise(api, executable):
 
 
 def verify():
-    api = _kernel()
+    api = jobs._kernel()
     with pilot_slot(), tempfile.TemporaryDirectory() as folder:
         _exercise(api, _build(Path(folder)))
 
