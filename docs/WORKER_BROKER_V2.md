@@ -60,7 +60,9 @@ The peak counter includes attempted commits and is diagnostic only.
 
 The v2 pair also shares a temporary directory containing two distinct
 one-byte test files. Only the owning package SID receives a file-specific
-read/write grant for each marker. Both grants precede the admission barrier.
+read/write grant for each marker. Only those two disposable files receive low
+integrity labels for the owner write control. Both grants and labels precede
+the admission barrier.
 Each child must read and update its own byte and receive ERROR_ACCESS_DENIED
 on independent read and write opens of the other file. Missing files and
 sharing violations fail. The broker checks both final values and lengths

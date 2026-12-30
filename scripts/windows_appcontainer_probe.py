@@ -184,6 +184,11 @@ def _run_container(*, exercise, network, pair=None, peers=None):
                     os.path.join(system, "icacls.exe"), peers[0], "/grant",
                     f"*{sid_text.value}:(GR,GW)",
                 ], check=True, timeout=10, stdout=subprocess.DEVNULL)
+                # A low-integrity worker needs a matching label as well as its
+                # package grant. Never relabel the directory or broker marker.
+                subprocess.run([
+                    os.path.join(system, "icacls.exe"), peers[0], "/setintegritylevel", "L",
+                ], check=True, timeout=10, stdout=subprocess.DEVNULL)
                 args.extend(peers)
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline(args))
         root = _directory(kernel.GetSystemWindowsDirectoryW)
