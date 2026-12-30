@@ -7,7 +7,6 @@ import socket
 import subprocess
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -131,16 +130,21 @@ def probe_appcontainer(*, exercise=False, network=False):
                     raise PilotError("Missing marker")
             source = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "windows_access.c"
             (work / "check.c").write_bytes(source.read_bytes())
+            if network:
+                (work / "drop.c").write_bytes(source.with_name("windows_drop.c").read_bytes())
             tools = Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio/2022/Enterprise"
             vc = tools / "VC/Auxiliary/Build/vcvars64.bat"
             if not vc.is_file():
                 raise PilotError("MSVC environment unavailable")
             (work / "build.cmd").write_text(
                 f'@call "{vc}" >nul || exit /b 1\n'
+                'if exist drop.c cl /nologo /MT /W4 drop.c fwpuclnt.lib /Fe:drop.exe || exit /b 1\n'
                 'cl /nologo /MT /W4 check.c ws2_32.lib delayimp.lib /Fe:check.exe /link /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup /DELAYLOAD:ws2_32.dll\n', encoding="ascii"
             )
             subprocess.run([os.path.join(system, "cmd.exe"), "/d", "/c", "build.cmd"],
                            cwd=work, check=True, timeout=60)
+            if network:
+                subprocess.run([str(work / "drop.exe")], check=True, timeout=5)
             program = work / "program"
             program.mkdir()
             executable = str((work / "check.exe").rename(program / "check.exe"))
@@ -189,6 +193,8 @@ def probe_appcontainer(*, exercise=False, network=False):
                 raise PilotError("Unexpected child exit")
             if exercise:
                 kernel.ResumeThread.argtypes = [_H]
+                # Convert Unix nanoseconds to Windows FILETIME ticks.
+                started = time.time_ns() // 100 + 116444736000000000
                 if kernel.ResumeThread(info.thread) != 1:
                     raise PilotError("Unexpected suspension count")
                 if _winapi.WaitForSingleObject(info.process, 35000 if network else 8000) != 0:
@@ -197,9 +203,7 @@ def probe_appcontainer(*, exercise=False, network=False):
                 if network and 65536 < code < 131072:
                     source_port = code - 65536
                     dest_port = listener.getsockname()[1]
-                    events = _export_events(system, work, dest_port)
-                    if not _confirmed_drop(ET.parse(events).getroot(), dest_port, source_port):
-                        raise PilotError("Timeout without matching Windows filtering drop")
+                    _require_drop(work, dest_port, source_port, started)
                     print("Windows filtering drop confirmed for exact loopback TCP tuple")
                 elif code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
@@ -215,47 +219,14 @@ def probe_appcontainer(*, exercise=False, network=False):
             raise PilotError("Job cleanup unconfirmed")
 
 
-def _export_events(system, work, dest_port):
-    """Retry only a failed export, never an absent or mismatched drop."""
-    for attempt in range(2):
-        events = work / f"loopback-{attempt}.xml"
-        try:
-            subprocess.run([
-                os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
-                f"file={events}", "protocol=6", f"localport={dest_port}",
-                "timewindow=60",
-            ], check=True, capture_output=True, timeout=7)
-        except subprocess.CalledProcessError:
-            if attempt == 0:
-                print("Windows event export failed, retrying once")
-                time.sleep(0.5)
-                continue
-            raise PilotError("Windows event export failed twice") from None
-        return events
-
-
-def _confirmed_drop(root, destination, source):
-    for node in root.iter():
-        node.tag = node.tag.split("}")[-1]
-    for event in root.iter("item"):
-        header = event.find("header")
-        drop = event.find("classifyDrop")
-        if header is not None and drop is not None:
-            print("Loopback event checks:", [
-                header.findtext(key, "").strip() == value for key, value in (
-                    ("localAddrV4", "127.0.0.1"), ("remoteAddrV4", "127.0.0.1"),
-                    ("localPort", str(destination)), ("remotePort", str(source)),
-                )
-            ], drop.findtext("filterId", "").strip().isdecimal())
-        if header is None or drop is None:
-            continue
-        if (
-            header.findtext("localAddrV4", "").strip() == "127.0.0.1"
-            and header.findtext("remoteAddrV4", "").strip() == "127.0.0.1"
-            and header.findtext("localPort", "").strip() == str(destination)
-            and header.findtext("remotePort", "").strip() == str(source)
-            and drop.findtext("filterId", "").strip().isdecimal()
-            and int(drop.findtext("filterId")) > 0
-        ):
-            return True
-    return False
+def _require_drop(work, destination, source, started):
+    """Query the current probe window without writing host events to disk."""
+    try:
+        result = subprocess.run(
+            [str(work / "drop.exe"), str(destination), str(source), str(started)],
+            check=False, timeout=7, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise PilotError("Windows event query unavailable") from None
+    if result.returncode:
+        raise PilotError(f"Windows filtering evidence unconfirmed ({result.returncode})")

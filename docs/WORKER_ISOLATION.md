@@ -145,7 +145,11 @@ It must receive access denied on read and write opens of a synthetic marker.
 The network case requires WSAEACCES or an explicit Windows Filtering
 Platform classifyDrop event with a nonzero filter ID matching the child
 source and listener destination ports. The event query restricts both
-addresses to IPv4 loopback and the protocol to TCP. A timeout alone,
+addresses to IPv4 loopback and the protocol to TCP. A broker-side native helper reads at most 4096 events
+from the interval beginning immediately before child resume. It checks its
+matcher on synthetic records first. No host event XML is written. Status 14
+means no matching drop in the bounded query. Other nonzero statuses indicate
+helper or API errors. A timeout alone,
 initialization failure or refused connection fails the test. A listener-side
 drop proves enforcement for that flow, not which policy caused it. This does not cover external networks,
 IPv6 or general filesystem policy. No scanner or user input runs here.
