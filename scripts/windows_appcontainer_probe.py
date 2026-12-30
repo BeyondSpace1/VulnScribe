@@ -195,9 +195,7 @@ def _run_container(*, exercise, network, pair=None):
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
             def confirm_exit():
-                if pair is not None:
-                    _cleanup(_winapi, info.process)
-                elif _winapi.WaitForSingleObject(info.process, 5000) != 0:
+                if pair is not None or _winapi.WaitForSingleObject(info.process, 5000) != 0:
                     _cleanup(_winapi, info.process)
 
             stack.callback(confirm_exit)
