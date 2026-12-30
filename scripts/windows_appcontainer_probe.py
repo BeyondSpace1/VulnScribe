@@ -10,7 +10,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from vulnscribe.security.windows_job import _assign, _job, _kernel, _verify_memory_peak
+from vulnscribe.security.windows_job import _assign, _job, _kernel, _read_limits, _verify_memory_peak
 from vulnscribe.security.windows_restricted import (
     _D,
     _H,
@@ -207,8 +207,16 @@ def probe_appcontainer(*, exercise=False, network=False):
                     print("Windows filtering drop confirmed for exact loopback TCP tuple")
                 elif code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
-                peak = _verify_memory_peak(kernel, job)
-                print(f"Job peak {peak} bytes. Excess commit rejected before access checks.")
+                if network:
+                    # The failed commit can raise the peak counter. The child
+                    # verifies that the entire requested region stayed reserved.
+                    peak = _read_limits(kernel, job).peak_job
+                    if peak < (8 << 20) or peak > (256 << 20):
+                        raise PilotError("Unexpected peak during rejected commit")
+                    print(f"Excess commit denied, region still reserved. Recorded peak {peak}.")
+                else:
+                    peak = _verify_memory_peak(kernel, job)
+                    print(f"Job peak {peak} bytes in allocation control.")
                 listener.setblocking(False)
                 try:
                     peer, _ = listener.accept()

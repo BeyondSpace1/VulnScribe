@@ -141,12 +141,16 @@ deletion on exit. It requests no capabilities and checks the suspended child's a
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
 MSVC test program. Only after job and token checks may that program run.
-The same child reserves 136 MiB of address space, commits and touches 8 MiB,
-then requests an additional 128 MiB against a 128 MiB job limit. It requires
-a memory or quota error, verifies the original pages and releases the region.
-The parent checks the job limits again after exit and requires a peak between
-8 and 128 MiB inclusive. This is evidence for a single bounded job. The error
-alone cannot distinguish job quota from wider host memory pressure.
+Both cases reserve 136 MiB and commit and touch 8 MiB. The file-only
+control requires a job peak of 8 to 128 MiB. The network case also attempts
+a 128 MiB commit while retaining the original pages. It requires rejection,
+checks with VirtualQuery that the entire extra region remains MEM_RESERVE,
+and verifies the original pages before releasing the region. Both cases
+require unchanged job limits at exit. On Windows CI the peak counter rose
+to about 136.5 MiB despite a failed commit. In this stress case the peak
+is diagnostic, bounded by the job limit plus one attempted allocation.
+It cannot establish sustained memory use or independently identify the
+reason for rejection. The configured job limit remains 128 MiB.
 The child must receive access denied on read and write opens of a synthetic marker.
 The network case requires WSAEACCES or an explicit Windows Filtering
 Platform classifyDrop event with a nonzero filter ID matching the child

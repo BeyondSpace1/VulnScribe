@@ -5,7 +5,7 @@
 
 /* Reserve address space separately so a failed reservation cannot count as
    enforcement. Only the initial allocation is touched. */
-static int check_memory(void) {
+static int check_memory(int exercise_limit) {
     const SIZE_T initial_bytes = 8u << 20;
     const SIZE_T limit = 128u << 20;
     BYTE *region = VirtualAlloc(NULL, limit + initial_bytes, MEM_RESERVE, PAGE_READWRITE);
@@ -16,10 +16,16 @@ static int check_memory(void) {
         result = 41;
     } else {
         for (SIZE_T i = 0; i < initial_bytes; i += 4096) pages[i] = 1;
-        if (VirtualAlloc(region + initial_bytes, limit, MEM_COMMIT, PAGE_READWRITE)) {
+        if (!exercise_limit) {
+            if (pages[0] != 1 || pages[initial_bytes - 4096] != 1) result = 44;
+        } else if (VirtualAlloc(region + initial_bytes, limit, MEM_COMMIT, PAGE_READWRITE)) {
             result = 42;
         } else {
             DWORD error = GetLastError();
+            MEMORY_BASIC_INFORMATION info = {0};
+            if (VirtualQuery(region + initial_bytes, &info, sizeof(info)) != sizeof(info) ||
+                info.BaseAddress != region + initial_bytes || info.State != MEM_RESERVE ||
+                info.RegionSize != limit) result = 46;
             if (error != ERROR_NOT_ENOUGH_MEMORY && error != ERROR_COMMITMENT_LIMIT &&
                 error != ERROR_NOT_ENOUGH_QUOTA) result = 43;
             if (pages[0] != 1 || pages[initial_bytes - 4096] != 1) result = 44;
@@ -33,7 +39,7 @@ int wmain(int argc, wchar_t **argv) {
     if (argc != 3) return 10;
     int port = _wtoi(argv[2]);
     if (port < 0 || port > 65535) return 11;
-    int memory = check_memory();
+    int memory = check_memory(port != 0);
     if (memory) return memory;
     DWORD rights[] = {GENERIC_READ, GENERIC_WRITE};
     for (int i = 0; i < 2; ++i) {
