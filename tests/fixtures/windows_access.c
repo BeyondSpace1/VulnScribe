@@ -40,7 +40,7 @@ static int check_peers(const wchar_t *own, const wchar_t *peer, const wchar_t *i
     DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
     HANDLE file = CreateFileW(own, GENERIC_READ | GENERIC_WRITE, share, NULL,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (file == INVALID_HANDLE_VALUE) return 51;
+    if (file == INVALID_HANDLE_VALUE) return 1000000 + (int)GetLastError();
     BYTE value = 0;
     DWORD count = 0;
     int ok = ReadFile(file, &value, 1, &count, NULL) && count == 1 &&

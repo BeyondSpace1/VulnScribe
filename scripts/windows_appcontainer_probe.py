@@ -181,8 +181,12 @@ def _run_container(*, exercise, network, pair=None, peers=None):
             args = [executable, str(marker), str(listener.getsockname()[1] if network else 0)]
             if pair is not None:
                 subprocess.run([
+                    os.path.join(system, "icacls.exe"), str(Path(peers[0]).parent), "/grant",
+                    f"*{sid_text.value}:(RX)",
+                ], check=True, timeout=10, stdout=subprocess.DEVNULL)
+                subprocess.run([
                     os.path.join(system, "icacls.exe"), peers[0], "/grant",
-                    f"*{sid_text.value}:(GR,GW)",
+                    f"*{sid_text.value}:(RD,WD,AD,REA,WEA,RA,WA,RC,S)",
                 ], check=True, timeout=10, stdout=subprocess.DEVNULL)
                 # A low-integrity worker needs a matching label as well as its
                 # package grant. Never relabel the directory or broker marker.

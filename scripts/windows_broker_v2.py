@@ -155,8 +155,9 @@ class _PeerFiles:
     """Two synthetic files kept alive until both worker profiles are closed."""
 
     def __init__(self, root):
-        self.paths = (root / "first.bin", root / "second.bin")
+        self.paths = (root / "first" / "marker.bin", root / "second" / "marker.bin")
         for path, value in zip(self.paths, (b"A", b"B"), strict=True):
+            path.parent.mkdir()
             with path.open("xb") as stream:
                 stream.write(value)
 

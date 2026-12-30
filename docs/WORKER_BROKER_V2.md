@@ -58,8 +58,9 @@ Each then performs the fixed memory, file and loopback denial checks against
 its own marker and listener. Cleanup must finish before releasing admission.
 The peak counter includes attempted commits and is diagnostic only.
 
-The v2 pair also shares a temporary directory containing two distinct
-one-byte test files. Only the owning package SID receives a file-specific
+The v2 pair also shares a temporary root containing two distinct
+one-byte test files in separate directories. Each package receives read and
+traverse permissions on its own directory. Only the owning package SID receives a file-specific
 read/write grant for each marker. Only those two disposable files receive low
 integrity labels for the owner write control. Both grants and labels precede
 the admission barrier.
