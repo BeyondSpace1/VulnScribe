@@ -29,8 +29,9 @@ With scanner revision 01d72d2, the 64 examples produced 33 true positives,
 comments or quoted text. Go flagged a comment and JavaScript flagged equality.
 Go and JavaScript each missed one multiline example.
 
-The existing test suite rejects new mismatches. Remove resolved entries from
-the known set when fixing rules. Keep v1 labels stable for comparisons.
+After context and multiline handling changes, all 35 expected rule matches
+were observed without any additional alerts. The suite requires zero v1
+mismatches. These cases guided the fixes, so this is a regression result. Keep v1 labels stable for comparisons.
 These examples are separate from regression fixtures but internally authored,
 small and selected for edge cases. No external review or real-world accuracy
 estimate is implied. A candidate is never proof of exploitability.

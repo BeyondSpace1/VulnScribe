@@ -1,5 +1,6 @@
 ﻿import ast
 import re
+from bisect import bisect_right
 from pathlib import Path
 from typing import ClassVar
 
@@ -15,30 +16,45 @@ from vulnscribe.security.limits import (
 )
 
 
-def _script_lines(lines):
-    """Mask ordinary JS/TS quotes and comments, preserving original line offsets.
+def _script_lines(lines, language):
+    """Mask ordinary script quotes and comments, preserving original line offsets.
 
     Keep ambiguous slash and template syntax visible for manual review.
     """
     block = False
+    raw = False
     for line in lines:
         visible = list(line)
         i = 0
         while i < len(line):
-            if block:
+            if raw:
+                end = line.find("`", i)
+                stop = len(line) if end < 0 else end + 1
+                visible[i:stop] = "_" * (stop - i)
+                raw = end < 0
+                i = stop
+            elif block:
                 end = line.find("*/", i)
                 stop = len(line) if end < 0 else end + 2
                 visible[i:stop] = " " * (stop - i)
                 block = end < 0
                 i = stop
-            elif line.startswith("//", i):
-                visible[i:] = " " * (len(line) - i)
-                break
+            elif line.startswith("//", i) or (
+                language == "php" and line[i] == "#" and not line.startswith("#[", i)
+            ):
+                end = line.find("?>", i) if language == "php" else -1
+                stop = len(line) if end < 0 else end
+                visible[i:stop] = " " * (stop - i)
+                i = stop
             elif line.startswith("/*", i):
                 block = True
                 visible[i:i + 2] = "  "
                 i += 2
-            elif line[i] in "/`":
+            elif language == "go" and line[i] == "`":
+                raw = True
+                visible[i] = "_"
+                i += 1
+            elif line[i] in "/`" and language in {"javascript", "typescript"}:
                 break
             elif line[i] in ("'", '"'):
                 start = i
@@ -48,10 +64,32 @@ def _script_lines(lines):
                 if i >= len(line):
                     break
                 i += 1
+                if language == "go" and re.fullmatch(r":\d+", line[start + 1:i - 1]):
+                    continue
                 visible[start:i] = "_" * (i - start)
             else:
                 i += 1
         yield "".join(visible)
+
+
+def _locations(rule, lines):
+    """Return one span per starting line, including whitespace across lines."""
+    pattern = re.compile(rule["pattern"], re.IGNORECASE)
+    if rule["id"] not in {"VS-JS-002", "VS-GO-001"}:
+        for number, line in enumerate(lines, 1):
+            if pattern.search(line):
+                yield number, number
+        return
+
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line) + 1)
+    previous = 0
+    for match in pattern.finditer("\n".join(lines)):
+        first = bisect_right(starts, match.start())
+        if first != previous:
+            yield first, bisect_right(starts, match.end() - 1)
+            previous = first
 
 
 class StaticCodeScanner(BaseScanner):
@@ -125,7 +163,7 @@ class StaticCodeScanner(BaseScanner):
              desc="Dynamic evaluation can turn data into executable code. Confirm whether untrusted input can reach this call.",
              severity=Severity.HIGH, confidence="medium", cwe="CWE-95", owasp="A05:2025 - Injection",
              fix="Replace dynamic evaluation with explicit logic or safe data parsing."),
-        dict(id="VS-JS-002", langs={"javascript", "typescript"}, pattern=r"\.innerHTML\s*=", title="Potential unsafe HTML sink",
+        dict(id="VS-JS-002", langs={"javascript", "typescript"}, pattern=r"\.innerHTML\s*=(?!=|>)", title="Potential unsafe HTML sink",
              desc="innerHTML interprets strings as HTML. Determine whether the assigned value can contain attacker-controlled content.",
              severity=Severity.MEDIUM, confidence="low", cwe="CWE-79", owasp="A05:2025 - Injection",
              fix="Prefer textContent for text. If HTML is required, use a vetted sanitizer and contextual output encoding."),
@@ -173,8 +211,8 @@ class StaticCodeScanner(BaseScanner):
                 raise AnalysisLimitError("Source exceeds parser limits")
 
         searchable = source_lines
-        if language in {"javascript", "typescript"}:
-            searchable = list(_script_lines(source_lines))
+        if language in {"javascript", "typescript", "php", "go"}:
+            searchable = list(_script_lines(source_lines, language))
 
         for rule in self.RULES:
             if language not in rule["langs"]:
@@ -369,9 +407,8 @@ class StaticCodeScanner(BaseScanner):
                 continue
 
             # Regex-based checks for the remaining rules.
-            for line_no, line in enumerate(source_lines, 1):
-                if not re.search(rule["pattern"], searchable[line_no - 1], re.IGNORECASE):
-                    continue
+            for line_no, last in _locations(rule, searchable):
+                line = " ".join(source_lines[line_no - 1:last])
 
                 title, description = rule["title"], rule["desc"]
                 if rule["id"] == "VS-PY-004":
@@ -395,7 +432,7 @@ class StaticCodeScanner(BaseScanner):
                     owasp_category=rule["owasp"],
                     affected_component=target.filename,
                     line_start=line_no,
-                    line_end=line_no,
+                    line_end=last,
                     evidence=line.strip()[:500],
                     remediation=rule["fix"],
                     references=[

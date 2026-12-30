@@ -25,15 +25,4 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(len(report["rules"]), 16)
         self.assertEqual(report["micro"]["tp"] + report["micro"]["fn"], 35)
         self.assertNotIn("SYNTHETIC_CHECK", json.dumps(report))
-        known = {
-            ("php/VS-PHP-001/3", "VS-PHP-001", "fp"),
-            ("php/VS-PHP-001/4", "VS-PHP-001", "fp"),
-            ("php/VS-PHP-002/4", "VS-PHP-002", "fp"),
-            ("php/VS-PHP-003/4", "VS-PHP-003", "fp"),
-            ("javascript/VS-JS-002/2", "VS-JS-002", "fn"),
-            ("javascript/VS-JS-002/3", "VS-JS-002", "fp"),
-            ("go/VS-GO-001/2", "VS-GO-001", "fn"),
-            ("go/VS-GO-001/4", "VS-GO-001", "fp"),
-        }
-        actual = {(e["case"], e["rule"], e["error"]) for e in report["errors"]}
-        self.assertFalse(actual - known, actual - known)
+        self.assertEqual(report["errors"], [])
