@@ -280,8 +280,15 @@ transport only and cannot establish an artifact capacity or host budget.
 
 ### Activation decision
 
-Keep real dispatch disabled. The Linux filter and cgroup exercises run in
-separate processes. Windows denial evidence covers the fixed fixture only.
+Keep real dispatch disabled. The Linux service now checks task rejection and
+a maximum 25% CPU quota, then applies process limits and seccomp in that
+same worker. File opens and TCP socket creation must succeed before filtering
+and return EPERM afterward. The worker reads preopened CPU counters before and after
+a bounded spin under the filter. Memory and swap limits are read back only.
+A fixed transient service name limits this launcher to one active unit per
+systemd user manager. CI launches the child directly in a system unit and does not test this naming policy.
+Other accounts and the standalone transport are outside
+that boundary. Windows denial evidence covers the fixed fixture only.
 Neither establishes confinement of a scanner with its dependencies.
 Per-process slots cannot enforce machine-wide admission. Before activation,
 verify aggregate limits, cancellation, crash and uncertain cleanup handling
