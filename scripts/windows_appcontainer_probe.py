@@ -10,7 +10,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from vulnscribe.security.windows_job import _assign, _job, _kernel
+from vulnscribe.security.windows_job import _assign, _job, _kernel, _verify_memory_peak
 from vulnscribe.security.windows_restricted import (
     _D,
     _H,
@@ -207,6 +207,8 @@ def probe_appcontainer(*, exercise=False, network=False):
                     print("Windows filtering drop confirmed for exact loopback TCP tuple")
                 elif code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
+                peak = _verify_memory_peak(kernel, job)
+                print(f"Job peak {peak} bytes. Excess commit rejected before access checks.")
                 listener.setblocking(False)
                 try:
                     peer, _ = listener.accept()

@@ -141,7 +141,13 @@ deletion on exit. It requests no capabilities and checks the suspended child's a
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
 MSVC test program. Only after job and token checks may that program run.
-It must receive access denied on read and write opens of a synthetic marker.
+The same child reserves 136 MiB of address space, commits and touches 8 MiB,
+then requests an additional 128 MiB against a 128 MiB job limit. It requires
+a memory or quota error, verifies the original pages and releases the region.
+The parent checks the job limits again after exit and requires a peak between
+8 and 128 MiB inclusive. This is evidence for a single bounded job. The error
+alone cannot distinguish job quota from wider host memory pressure.
+The child must receive access denied on read and write opens of a synthetic marker.
 The network case requires WSAEACCES or an explicit Windows Filtering
 Platform classifyDrop event with a nonzero filter ID matching the child
 source and listener destination ports. The event query restricts both

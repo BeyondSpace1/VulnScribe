@@ -3,10 +3,38 @@
 #include <windows.h>
 #include <stdlib.h>
 
+/* Reserve address space separately so a failed reservation cannot count as
+   enforcement. Only the small allocation is touched. */
+static int check_memory(void) {
+    const SIZE_T small = 8u << 20;
+    const SIZE_T limit = 128u << 20;
+    BYTE *region = VirtualAlloc(NULL, limit + small, MEM_RESERVE, PAGE_READWRITE);
+    if (!region) return 40;
+    volatile BYTE *pages = VirtualAlloc(region, small, MEM_COMMIT, PAGE_READWRITE);
+    int result = 0;
+    if (!pages) {
+        result = 41;
+    } else {
+        for (SIZE_T i = 0; i < small; i += 4096) pages[i] = 1;
+        if (VirtualAlloc(region + small, limit, MEM_COMMIT, PAGE_READWRITE)) {
+            result = 42;
+        } else {
+            DWORD error = GetLastError();
+            if (error != ERROR_NOT_ENOUGH_MEMORY && error != ERROR_COMMITMENT_LIMIT &&
+                error != ERROR_NOT_ENOUGH_QUOTA) result = 43;
+            if (pages[0] != 1 || pages[small - 4096] != 1) result = 44;
+        }
+    }
+    if (!VirtualFree(region, 0, MEM_RELEASE)) return 45;
+    return result;
+}
+
 int wmain(int argc, wchar_t **argv) {
     if (argc != 3) return 10;
     int port = _wtoi(argv[2]);
     if (port < 0 || port > 65535) return 11;
+    int memory = check_memory();
+    if (memory) return memory;
     DWORD rights[] = {GENERIC_READ, GENERIC_WRITE};
     for (int i = 0; i < 2; ++i) {
         HANDLE f = CreateFileW(argv[1], rights[i], FILE_SHARE_READ | FILE_SHARE_WRITE,

@@ -34,6 +34,19 @@ class WindowsJobTests(unittest.TestCase):
         self.assertEqual(requested.job_memory, 134_217_728)
         self.api.CloseHandle.assert_called_once_with(42)
 
+    def test_memory_peak_requires_verified_limits_and_bounded_usage(self):
+        for peak in (0, (8 << 20) - 1, 8 << 20, 128 << 20, (128 << 20) + 1):
+            def measured(handle, kind, pointer, size, length, value=peak):
+                pointer.contents.peak_job = value
+                return readback(handle, kind, pointer, size, length)
+
+            self.api.QueryInformationJobObject.side_effect = measured
+            if (8 << 20) <= peak <= (128 << 20):
+                self.assertEqual(job._verify_memory_peak(self.api, 42), peak)
+            else:
+                with self.assertRaises(job.PilotError):
+                    job._verify_memory_peak(self.api, 42)
+
     def test_no_handle(self):
         self.api.CreateJobObjectW.return_value = None
         with self.assertRaises(job.PilotError):

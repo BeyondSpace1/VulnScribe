@@ -50,22 +50,35 @@ def _job(api):
         size = ct.sizeof(_Limits)
         if not api.SetInformationJobObject(handle, _EXTENDED, ct.pointer(requested), size):
             raise PilotError("Job limit configuration failed")
-        actual = _Limits()
-        length = ct.c_uint32()
-        if not api.QueryInformationJobObject(
-            handle, _EXTENDED, ct.pointer(actual), size, ct.pointer(length)
-        ):
-            raise PilotError("Job query failed")
-        if (
-            length.value != size or actual.basic.flags != _FLAGS
-            or actual.basic.active != 1 or actual.basic.process_time != _CPU_TICKS
-            or actual.job_memory != _MEMORY
-        ):
-            raise PilotError("Job limit readback mismatch")
+        _read_limits(api, handle)
         yield handle
     finally:
         if not api.CloseHandle(handle):
             raise PilotError("Job cleanup failed")
+
+
+def _read_limits(api, handle):
+    size = ct.sizeof(_Limits)
+    actual = _Limits()
+    length = ct.c_uint32()
+    if not api.QueryInformationJobObject(
+        handle, _EXTENDED, ct.pointer(actual), size, ct.pointer(length)
+    ):
+        raise PilotError("Job query failed")
+    if (
+        length.value != size or actual.basic.flags != _FLAGS
+        or actual.basic.active != 1 or actual.basic.process_time != _CPU_TICKS
+        or actual.job_memory != _MEMORY
+    ):
+        raise PilotError("Job limit readback mismatch")
+    return actual
+
+
+def _verify_memory_peak(api, handle):
+    actual = _read_limits(api, handle)
+    if not (8 << 20) <= actual.peak_job <= _MEMORY:
+        raise PilotError("Job peak memory outside expected bounds")
+    return actual.peak_job
 
 
 def _kernel():
