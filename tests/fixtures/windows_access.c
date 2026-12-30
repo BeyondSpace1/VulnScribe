@@ -4,25 +4,25 @@
 #include <stdlib.h>
 
 /* Reserve address space separately so a failed reservation cannot count as
-   enforcement. Only the small allocation is touched. */
+   enforcement. Only the initial allocation is touched. */
 static int check_memory(void) {
-    const SIZE_T small = 8u << 20;
+    const SIZE_T initial_bytes = 8u << 20;
     const SIZE_T limit = 128u << 20;
-    BYTE *region = VirtualAlloc(NULL, limit + small, MEM_RESERVE, PAGE_READWRITE);
+    BYTE *region = VirtualAlloc(NULL, limit + initial_bytes, MEM_RESERVE, PAGE_READWRITE);
     if (!region) return 40;
-    volatile BYTE *pages = VirtualAlloc(region, small, MEM_COMMIT, PAGE_READWRITE);
+    volatile BYTE *pages = VirtualAlloc(region, initial_bytes, MEM_COMMIT, PAGE_READWRITE);
     int result = 0;
     if (!pages) {
         result = 41;
     } else {
-        for (SIZE_T i = 0; i < small; i += 4096) pages[i] = 1;
-        if (VirtualAlloc(region + small, limit, MEM_COMMIT, PAGE_READWRITE)) {
+        for (SIZE_T i = 0; i < initial_bytes; i += 4096) pages[i] = 1;
+        if (VirtualAlloc(region + initial_bytes, limit, MEM_COMMIT, PAGE_READWRITE)) {
             result = 42;
         } else {
             DWORD error = GetLastError();
             if (error != ERROR_NOT_ENOUGH_MEMORY && error != ERROR_COMMITMENT_LIMIT &&
                 error != ERROR_NOT_ENOUGH_QUOTA) result = 43;
-            if (pages[0] != 1 || pages[small - 4096] != 1) result = 44;
+            if (pages[0] != 1 || pages[initial_bytes - 4096] != 1) result = 44;
         }
     }
     if (!VirtualFree(region, 0, MEM_RELEASE)) return 45;
