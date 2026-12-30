@@ -60,8 +60,8 @@ The peak counter includes attempted commits and is diagnostic only.
 
 The v2 pair also shares a temporary root containing two distinct
 one-byte test files in separate directories. Each package receives read and
-traverse permissions on its own directory. Only the owning package SID receives a file-specific
-read/write grant for each marker. Only those two disposable files receive low
+traverse permissions on its own directory. The runner user and the owning package SID receive
+file-specific data access. The peer package receives no grant. Only those two disposable files receive low
 integrity labels for the owner write control. Both grants and labels precede
 the admission barrier.
 Each child must read and update its own byte and receive ERROR_ACCESS_DENIED

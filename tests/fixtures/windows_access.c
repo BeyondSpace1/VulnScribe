@@ -38,7 +38,7 @@ static int check_memory(int exercise_limit) {
 static int check_peers(const wchar_t *own, const wchar_t *peer, const wchar_t *index) {
     if ((index[0] != L'0' && index[0] != L'1') || index[1]) return 50;
     DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
-    HANDLE file = CreateFileW(own, GENERIC_READ | GENERIC_WRITE, share, NULL,
+    HANDLE file = CreateFileW(own, FILE_READ_DATA | FILE_WRITE_DATA, share, NULL,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return 1000000 + (int)GetLastError();
     BYTE value = 0;
@@ -51,7 +51,7 @@ static int check_peers(const wchar_t *own, const wchar_t *peer, const wchar_t *i
          WriteFile(file, &value, 1, &count, NULL) && count == 1;
     if (!CloseHandle(file) || !ok) return 52;
 
-    DWORD rights[] = {GENERIC_READ, GENERIC_WRITE};
+    DWORD rights[] = {FILE_READ_DATA, FILE_WRITE_DATA};
     for (int i = 0; i < 2; ++i) {
         HANDLE other = CreateFileW(peer, rights[i], share, NULL,
                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);

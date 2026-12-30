@@ -180,13 +180,21 @@ def _run_container(*, exercise, network, pair=None, peers=None):
                 listener.accept()[0].close()
             args = [executable, str(marker), str(listener.getsockname()[1] if network else 0)]
             if pair is not None:
+                # Restricted access checks require both the ordinary user and
+                # package SID. The parent may have created files as admin.
+                user = ct.create_string_buffer(4096)
+                user_size = _D()
+                _require(api.GetTokenInformation(filtered, 1, user, len(user), ct.byref(user_size)))
+                user_text = ct.c_wchar_p()
+                _require(api.ConvertSidToStringSidW(_H.from_buffer(user), ct.byref(user_text)))
+                stack.callback(kernel.LocalFree, user_text)
                 subprocess.run([
                     os.path.join(system, "icacls.exe"), str(Path(peers[0]).parent), "/grant",
-                    f"*{sid_text.value}:(RX)",
+                    f"*{sid_text.value}:(RX)", f"*{user_text.value}:(RX)",
                 ], check=True, timeout=10, stdout=subprocess.DEVNULL)
                 subprocess.run([
                     os.path.join(system, "icacls.exe"), peers[0], "/grant",
-                    f"*{sid_text.value}:(RD,WD,AD,REA,WEA,RA,WA,RC,S)",
+                    f"*{sid_text.value}:(RD,WD,RA,S)", f"*{user_text.value}:(RD,WD,RA,S)",
                 ], check=True, timeout=10, stdout=subprocess.DEVNULL)
                 # A low-integrity worker needs a matching label as well as its
                 # package grant. Never relabel the directory or broker marker.
