@@ -58,5 +58,14 @@ Each then performs the fixed memory, file and loopback denial checks against
 its own marker and listener. Cleanup must finish before releasing admission.
 The peak counter includes attempted commits and is diagnostic only.
 
-This does not establish cross-account containment, peer data isolation,
+The v2 pair also shares a temporary directory containing two distinct
+one-byte test files. Only the owning package SID receives a file-specific
+read/write grant for each marker. Both grants precede the admission barrier.
+Each child must read and update its own byte and receive ERROR_ACCESS_DENIED
+on independent read and write opens of the other file. Missing files and
+sharing violations fail. The broker checks both final values and lengths
+before deleting the temporary directory. No peer contents are read or logged.
+
+This tests these two files under the runner account. It does not establish
+general filesystem isolation, cross-account containment,
 aggregate CPU throttling or safe execution of real scan inputs.

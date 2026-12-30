@@ -151,6 +151,27 @@ def _exercise(api, executable):
     print("Windows v2 rejected third assignment and excess commit, then recovered")
 
 
+class _PeerFiles:
+    """Two synthetic files kept alive until both worker profiles are closed."""
+
+    def __init__(self, root):
+        self.paths = (root / "first.bin", root / "second.bin")
+        for path, value in zip(self.paths, (b"A", b"B"), strict=True):
+            with path.open("xb") as stream:
+                stream.write(value)
+
+    def arguments(self, index):
+        if type(index) is not int or index not in (0, 1):
+            raise PilotError("Invalid peer index")
+        return [str(self.paths[index]), str(self.paths[1 - index]), str(index)]
+
+    def verify(self):
+        for path, value in zip(self.paths, (b"a", b"b"), strict=True):
+            with path.open("rb") as stream:
+                if stream.read(2) != value:
+                    raise PilotError("Peer marker integrity check failed")
+
+
 class _ContainerPair:
     """One-shot gate for already assigned, identity-checked suspended children."""
 
@@ -175,9 +196,9 @@ class _ContainerPair:
         except BrokenBarrierError:
             raise PilotError("AppContainer pair incomplete") from None
 
-    def run(self):
+    def run(self, files, index):
         try:
-            _run_container(exercise=True, network=True, pair=self)
+            _run_container(exercise=True, network=True, pair=self, peers=files.arguments(index))
         except BaseException:
             self._ready.abort()
             raise
@@ -192,14 +213,16 @@ def verify_containers():
         stack.callback(_close_job, api, job)
         _configure(api, job)
         pair = _ContainerPair(api, job)
+        files = _PeerFiles(Path(stack.enter_context(tempfile.TemporaryDirectory())))
         with ThreadPoolExecutor(max_workers=2) as pool:
-            workers = [pool.submit(pair.run) for _ in range(2)]
+            workers = [pool.submit(pair.run, files, i) for i in range(2)]
             for result in workers:
                 result.result()
+        files.verify()
         peak = pair.check_limits().peak_job
         if not (8 << 20) <= peak <= (184 << 20):
             raise PilotError("Unexpected shared memory counter")
-    print("Windows v2 verified two distinct AppContainers, shared limits and cleanup")
+    print("Windows v2 verified both owner writes, peer read/write denials and cleanup")
 
 
 def _close_job(api, job):

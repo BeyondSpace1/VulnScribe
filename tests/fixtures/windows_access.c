@@ -1,4 +1,4 @@
-/* Fixed local-only probe. Never read or transmit the marker contents. */
+/* Fixed local-only probe. Never read the broker or peer marker contents. */
 #include <winsock2.h>
 #include <windows.h>
 #include <stdlib.h>
@@ -35,8 +35,38 @@ static int check_memory(int exercise_limit) {
     return result;
 }
 
+static int check_peers(const wchar_t *own, const wchar_t *peer, const wchar_t *index) {
+    if ((index[0] != L'0' && index[0] != L'1') || index[1]) return 50;
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+    HANDLE file = CreateFileW(own, GENERIC_READ | GENERIC_WRITE, share, NULL,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return 51;
+    BYTE value = 0;
+    DWORD count = 0;
+    int ok = ReadFile(file, &value, 1, &count, NULL) && count == 1 &&
+             value == (index[0] == L'0' ? 'A' : 'B');
+    value = (BYTE)(value + ('a' - 'A'));
+    LARGE_INTEGER start = {0};
+    ok = ok && SetFilePointerEx(file, start, NULL, FILE_BEGIN) &&
+         WriteFile(file, &value, 1, &count, NULL) && count == 1;
+    if (!CloseHandle(file) || !ok) return 52;
+
+    DWORD rights[] = {GENERIC_READ, GENERIC_WRITE};
+    for (int i = 0; i < 2; ++i) {
+        HANDLE other = CreateFileW(peer, rights[i], share, NULL,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (other != INVALID_HANDLE_VALUE) { CloseHandle(other); return 53 + i; }
+        if (GetLastError() != ERROR_ACCESS_DENIED) return 55 + i;
+    }
+    return 0;
+}
+
 int wmain(int argc, wchar_t **argv) {
-    if (argc != 3) return 10;
+    if (argc != 3 && argc != 6) return 10;
+    if (argc == 6) {
+        int peers = check_peers(argv[3], argv[4], argv[5]);
+        if (peers) return peers;
+    }
     int port = _wtoi(argv[2]);
     if (port < 0 || port > 65535) return 11;
     int memory = check_memory(port != 0);

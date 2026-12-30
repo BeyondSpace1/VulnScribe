@@ -65,7 +65,9 @@ def probe_appcontainer(*, exercise=False, network=False):
         _run_container(exercise=exercise, network=network)
 
 
-def _run_container(*, exercise, network, pair=None):
+def _run_container(*, exercise, network, pair=None, peers=None):
+    if (pair is None) != (peers is None):
+        raise PilotError("Missing paired file controls")
     if pair is not None and not (exercise and network):
         raise PilotError("Paired workers require full access checks")
     kernel = _kernel()
@@ -177,6 +179,12 @@ def _run_container(*, exercise, network, pair=None):
             with socket.create_connection(listener.getsockname(), timeout=3):
                 listener.accept()[0].close()
             args = [executable, str(marker), str(listener.getsockname()[1] if network else 0)]
+            if pair is not None:
+                subprocess.run([
+                    os.path.join(system, "icacls.exe"), peers[0], "/grant",
+                    f"*{sid_text.value}:(GR,GW)",
+                ], check=True, timeout=10, stdout=subprocess.DEVNULL)
+                args.extend(peers)
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline(args))
         root = _directory(kernel.GetSystemWindowsDirectoryW)
         paths = {key: os.environ[key] for key in (

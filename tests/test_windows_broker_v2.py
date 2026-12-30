@@ -1,6 +1,8 @@
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from scripts import windows_broker_v2 as broker
@@ -24,6 +26,23 @@ class BudgetTests(unittest.TestCase):
             with self.subTest(field=name), self.assertRaises(broker.PilotError):
                 broker._validate(limits)
             setattr(obj, name, original)
+
+    def test_peer_paths_and_exact_owner_writes(self):
+        with TemporaryDirectory() as folder:
+            files = broker._PeerFiles(Path(folder))
+            first, second = files.arguments(0), files.arguments(1)
+            self.assertNotEqual(first[0], first[1])
+            self.assertEqual(first[:2], second[1::-1])
+            with self.assertRaises(broker.PilotError):
+                files.arguments(-1)
+            with self.assertRaises(broker.PilotError):
+                files.verify()
+            Path(first[0]).write_bytes(b"a")
+            Path(second[0]).write_bytes(b"bx")
+            with self.assertRaises(broker.PilotError):
+                files.verify()
+            Path(second[0]).write_bytes(b"b")
+            files.verify()
 
     def test_duplicate_identity_rejects_both(self):
         pair = broker._ContainerPair(None, None)
