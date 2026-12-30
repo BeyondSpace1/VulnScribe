@@ -6,6 +6,7 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from pathlib import Path
@@ -196,12 +197,7 @@ def probe_appcontainer(*, exercise=False, network=False):
                 if network and 65536 < code < 131072:
                     source_port = code - 65536
                     dest_port = listener.getsockname()[1]
-                    events = work / "loopback.xml"
-                    subprocess.run([
-                        os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
-                        f"file={events}", "protocol=6", f"localport={dest_port}",
-                        "timewindow=60",
-                    ], check=True, capture_output=True, timeout=15)
+                    events = _export_events(system, work, dest_port)
                     if not _confirmed_drop(ET.parse(events).getroot(), dest_port, source_port):
                         raise PilotError("Timeout without matching Windows filtering drop")
                     print("Windows filtering drop confirmed for exact loopback TCP tuple")
@@ -217,6 +213,25 @@ def probe_appcontainer(*, exercise=False, network=False):
                     raise PilotError("Unexpected loopback connection")
         if _winapi.WaitForSingleObject(info.process, 5000) != 0:
             raise PilotError("Job cleanup unconfirmed")
+
+
+def _export_events(system, work, dest_port):
+    """Retry only a failed export, never an absent or mismatched drop."""
+    for attempt in range(2):
+        events = work / f"loopback-{attempt}.xml"
+        try:
+            subprocess.run([
+                os.path.join(system, "netsh.exe"), "wfp", "show", "netevents",
+                f"file={events}", "protocol=6", f"localport={dest_port}",
+                "timewindow=60",
+            ], check=True, capture_output=True, timeout=7)
+        except subprocess.CalledProcessError:
+            if attempt == 0:
+                print("Windows event export failed, retrying once")
+                time.sleep(0.5)
+                continue
+            raise PilotError("Windows event export failed twice") from None
+        return events
 
 
 def _confirmed_drop(root, destination, source):

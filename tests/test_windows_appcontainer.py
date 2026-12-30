@@ -1,14 +1,34 @@
 """Native Windows pilot and drop evidence tests."""
 
+import subprocess
 import sys
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
 
-from scripts.windows_appcontainer_probe import _confirmed_drop, probe_appcontainer
+from scripts.windows_appcontainer_probe import _confirmed_drop, _export_events, probe_appcontainer
 from scripts.worker_pilot import run_pilot
+from vulnscribe.security.worker_probe import PilotError
 
 
 class DropEvidenceTests(unittest.TestCase):
+    def test_export_retry_uses_fresh_file(self):
+        error = subprocess.CalledProcessError(1, "netsh")
+        with (
+            patch("scripts.windows_appcontainer_probe.time.sleep"),
+            patch("scripts.windows_appcontainer_probe.subprocess.run") as run,
+        ):
+            run.side_effect = [error, None]
+            path = _export_events("system", Path("work"), 1234)
+            self.assertEqual(path.name, "loopback-1.xml")
+            self.assertEqual(run.call_count, 2)
+            run.reset_mock()
+            run.side_effect = error
+            with self.assertRaises(PilotError):
+                _export_events("system", Path("work"), 1234)
+            self.assertEqual(run.call_count, 2)
+
     def test_exact_flow_required(self):
         root = ET.fromstring(
             "<netEvents><item><header><localAddrV4>127.0.0.1</localAddrV4>"

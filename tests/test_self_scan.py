@@ -56,7 +56,7 @@ class SelfScanTests(unittest.TestCase):
                 if not source.strip():
                     continue
                 findings = _scan(service, name, source)
-            except Exception as exc:
+            except (OSError, ValueError, RuntimeError, IndexError, TypeError) as exc:
                 errors.append(f"{name!r} scan failed ({type(exc).__name__})")
                 continue
             scanned[Path(name).parts[0]] += 1
