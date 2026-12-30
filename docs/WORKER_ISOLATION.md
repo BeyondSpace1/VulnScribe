@@ -342,3 +342,16 @@ controller unwinds on interruption. A failed check takes precedence over
 the job error. Passing this check never converts a failed batch into success.
 Abrupt controller death can bypass Python cleanup. Service teardown still
 requires separate verification.
+
+### Linux transport controller death
+
+Both the ping transport and pressure fixture supply the controller PID.
+Before reading input, the child requests SIGKILL on death of its creating
+thread via PR_SET_PDEATHSIG, then checks its parent PID to catch reparenting
+during startup. Registration failure or a mismatch aborts the child.
+
+The Linux regression test uses a disposable subreaper. It keeps the input
+pipe open, waits for the child to reach its read, and verifies SIGKILL exit
+status for the controller and adopted child. This covers a direct child
+after registration. It does not bound interpreter startup, verify whole-unit
+teardown, cover other fixtures or establish Windows job cleanup.

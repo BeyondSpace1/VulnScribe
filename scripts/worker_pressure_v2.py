@@ -3,11 +3,9 @@
 import os
 import secrets
 import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from pathlib import Path
 from threading import Barrier, Event, Thread
 
 from vulnscribe.security import worker_probe as worker
@@ -62,7 +60,7 @@ def verify_pressure(leaf):
         children = []
         for _ in range(2):
             child = stack.enter_context(subprocess.Popen(
-                [sys.executable, "-I", "-S", str(Path(worker.__file__).resolve())],
+                worker._child_command(),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 close_fds=True, env={}, cwd="/", start_new_session=True,
             ))

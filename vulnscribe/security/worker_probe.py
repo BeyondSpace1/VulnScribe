@@ -90,6 +90,22 @@ def probe(*, frame_size=0):
         _slots.release()
 
 
+def _child_command():
+    return [sys.executable, "-I", "-S", str(Path(__file__).resolve()), str(os.getpid())]
+
+
+def _bind_parent(expected):
+    """Fail closed if the controller died before registration."""
+    import ctypes
+
+    pr_set_pdeathsig = 1
+    libc = ctypes.CDLL(None)
+    if libc.prctl(pr_set_pdeathsig, int(signal.SIGKILL), 0, 0, 0) != 0:
+        raise PilotError("Parent death signal unavailable")
+    if os.getppid() != expected:
+        raise PilotError("Controller changed")
+
+
 def _exchange(frame_size):
     """Run a fixed child without accepting any artifact, command or user parameters."""
     if sys.platform != "linux":
@@ -97,7 +113,7 @@ def _exchange(frame_size):
     job = secrets.token_hex(16)
     deadline = time.monotonic() + 5
     with subprocess.Popen(
-        [sys.executable, "-I", "-S", str(Path(__file__).resolve())],
+        _child_command(),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         close_fds=True, env={}, cwd="/", start_new_session=True,
     ) as child:
@@ -189,6 +205,7 @@ def _apply_limits():
 
 
 if __name__ == "__main__":
+    _bind_parent(int(sys.argv[1]))
     _apply_limits()
     _restrict_child()
     request = sys.stdin.buffer.read(MAX_FRAME + 5)

@@ -149,3 +149,67 @@ for operation in (lambda: os.open("/dev/null", os.O_RDONLY), socket.socket, os.f
         self.assertIsNotNone(child.returncode)
         self.assertTrue(child.stdin.closed and child.stdout.closed)
         pilot.probe()
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux parent death signal")
+class ControllerDeathTests(unittest.TestCase):
+    def test_unexpected_parent_refused(self):
+        with (
+            patch("ctypes.CDLL") as libc,
+            patch.object(pilot.os, "getppid", return_value=42),
+        ):
+            libc.return_value.prctl.return_value = 0
+            with self.assertRaises(pilot.PilotError):
+                pilot._bind_parent(41)
+
+    def test_controller_death_kills_blocked_worker(self):
+        # Only the disposable supervisor adopts orphaned processes.
+        supervisor = """
+import ctypes, os, signal, subprocess, sys
+if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0):  # PR_SET_CHILD_SUBREAPER
+    raise RuntimeError("Cannot adopt test worker")
+signal.alarm(8)
+controller = '''
+import os, subprocess, sys
+worker = subprocess.Popen(
+    [sys.executable, "-I", "-S", "-c", sys.argv[2], sys.argv[1], str(os.getpid())],
+    stdout=subprocess.PIPE, start_new_session=True, env={},
+)
+if worker.stdout.read(1) != b"R":
+    raise RuntimeError("Worker never reached read")
+print(worker.pid, flush=True)
+os.kill(os.getpid(), 9)
+'''
+worker = '''
+import os, runpy, sys
+class Input:
+    @property
+    def buffer(self):
+        os.write(1, b"R")
+        return sys.__stdin__.buffer
+sys.stdin = Input()
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+'''
+with subprocess.Popen(
+    [sys.executable, "-I", "-S", "-c", controller, sys.argv[1], worker],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+) as parent:
+    pid = int(parent.stdout.readline())
+    if parent.wait() != -signal.SIGKILL:
+        raise RuntimeError("Unexpected controller exit")
+    # Keep parent.stdin open until the adopted worker has exited.
+    _, status = os.waitpid(pid, 0)
+    if os.waitstatus_to_exitcode(status) != -signal.SIGKILL:
+        raise RuntimeError("Worker survived controller death")
+"""
+        subprocess.run(
+            [sys.executable, "-I", "-S", "-c", supervisor, pilot.__file__],
+            timeout=12, check=True,
+        )
+
+    def test_registration_failure_refused(self):
+        with patch("ctypes.CDLL") as libc:
+            libc.return_value.prctl.return_value = -1
+            with self.assertRaisesRegex(pilot.PilotError, "signal unavailable"):
+                pilot._bind_parent(42)
