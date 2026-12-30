@@ -1,0 +1,61 @@
+"""Single live synthetic pilot per Linux network namespace or Windows host."""
+
+import ctypes as ct
+import errno
+import socket
+import sys
+from contextlib import contextmanager
+
+from vulnscribe.security.worker_probe import PilotError
+
+
+class PilotBusy(PilotError):
+    """An existing reservation blocks this pilot."""
+
+
+@contextmanager
+def _linux_slot():
+    # Abstract addresses have no filesystem entry. Never listen or exchange data.
+    try:
+        lease = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    except OSError:
+        raise PilotError("Local admission unavailable") from None
+    with lease:
+        try:
+            lease.bind(b"\0vulnscribe.isolation.pilot.v1")
+        except OSError as exc:
+            if exc.errno == errno.EADDRINUSE:
+                raise PilotBusy("Pilot slot occupied") from None
+            raise PilotError("Local reservation failed") from None
+        yield
+
+
+@contextmanager
+def _windows_slot():
+    # Exclusivity is by object lifetime, never by waiting on a mutex owner.
+    api = ct.WinDLL("kernel32.dll", use_last_error=True)
+    api.CreateMutexW.argtypes = [ct.c_void_p, ct.c_int, ct.c_wchar_p]
+    api.CreateMutexW.restype = ct.c_void_p
+    api.CloseHandle.argtypes = [ct.c_void_p]
+    ct.set_last_error(0)
+    handle = api.CreateMutexW(None, False, r"Global\VulnScribe.Isolation.Pilot.v1")
+    status = ct.get_last_error()
+    if not handle:
+        raise PilotError("Global reservation unavailable")
+    try:
+        if status == 183:  # ERROR_ALREADY_EXISTS
+            raise PilotBusy("Pilot slot occupied")
+        if status:
+            raise PilotError("Unexpected reservation status")
+        yield
+    finally:
+        if not api.CloseHandle(handle):
+            raise PilotError("Reservation cleanup failed")
+
+
+def pilot_slot():
+    if sys.platform == "linux":
+        return _linux_slot()
+    if sys.platform == "win32":
+        return _windows_slot()
+    raise PilotError("Unsupported admission platform")

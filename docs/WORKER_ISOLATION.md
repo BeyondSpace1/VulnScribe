@@ -316,3 +316,20 @@ Per-process slots cannot enforce machine-wide admission. Before activation,
 verify aggregate limits, cancellation, crash and uncertain cleanup handling
 in the actual worker boundary, measure descriptor and process peaks and
 representative artifact loads on each platform, and obtain independent review.
+
+## Shared pilot admission
+
+The Linux cgroup exercise holds a non-listening abstract Unix socket during
+the exercise. The same address is reserved across UIDs in one network
+namespace. The Windows controller holds a global named mutex handle across
+AppContainer creation, execution and cleanup. An existing name or a failed
+reservation stops admission. No worker input travels through either object.
+Both pilots use one slot, a conservative synthetic limit.
+
+These cooperative reservations cannot enforce a machine-wide resource budget
+on their own. The Linux service starts before reservation and a private
+network namespace has its own address space. Windows controller death can
+release the name before job teardown is confirmed. A name collision can
+deny service. Standalone transport tests are separate. The process contention
+test uses one account. Before real dispatch require a trusted shared broker,
+aggregate kernel limits, cross-account tests and verified cleanup after failure.

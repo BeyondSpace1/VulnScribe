@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from scripts.worker_admission import pilot_slot
 from scripts.worker_pilot import run_pilot
 from vulnscribe.security.worker_preflight import check_cgroup
 from vulnscribe.security.worker_probe import PilotError, _apply_limits, _restrict_child
@@ -73,6 +74,11 @@ def _memory_checks():
 
 
 def _exercise():
+    with pilot_slot():
+        _bounded_exercise()
+
+
+def _bounded_exercise():
     path = Path("/proc/self/cgroup").read_text().strip()
     if not path.startswith("0::/") or "\n" in path:
         raise PilotError("Unified cgroup required")

@@ -10,6 +10,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
+from scripts.worker_admission import pilot_slot
 from vulnscribe.security.windows_job import (
     _assign,
     _job,
@@ -60,6 +61,11 @@ def _verify_identity(api, token, expected):
 
 
 def probe_appcontainer(*, exercise=False, network=False):
+    with pilot_slot():
+        _run_container(exercise=exercise, network=network)
+
+
+def _run_container(*, exercise, network):
     kernel = _kernel()
     import _winapi
 
