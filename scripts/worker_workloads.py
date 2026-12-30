@@ -39,11 +39,16 @@ def _sample(kind, maximum, count):
     with ThreadPoolExecutor(max_workers=count) as pool:
         jobs = [pool.submit(scan) for _ in range(count)]
         sizes = [job.result() for job in jobs]
-    return dict(kind=kind, maximum=maximum, jobs=count, sizes=sizes,
-                wall_ms=round((time.monotonic() - wall) * 1000, 2),
-                cpu_ms=round((time.process_time() - cpu) * 1000, 2),
-                rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                final_fd_count=len(os.listdir("/proc/self/fd")) - 1)
+    return {
+        "kind": kind,
+        "maximum": maximum,
+        "jobs": count,
+        "sizes": sizes,
+        "wall_ms": round((time.monotonic() - wall) * 1000, 2),
+        "cpu_ms": round((time.process_time() - cpu) * 1000, 2),
+        "rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        "final_fd_count": len(os.listdir("/proc/self/fd")) - 1,
+    }
 
 
 def main():
