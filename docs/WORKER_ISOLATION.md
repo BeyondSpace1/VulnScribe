@@ -355,3 +355,13 @@ pipe open, waits for the child to reach its read, and verifies SIGKILL exit
 status for the controller and adopted child. This covers a direct child
 after registration. It does not bound interpreter startup, verify whole-unit
 teardown, cover other fixtures or establish Windows job cleanup.
+
+### Windows last-handle cleanup
+
+The native budget test transfers the sole handle of a separate kill-on-close
+job to a suspended fixture acting as controller. The observer retains process
+handles, waits for the assigned holder to signal readiness, and terminates
+only the controller. It checks both exits before the holder's eight-second
+timeout, rejects fixture errors and then runs the aggregate recovery exercise.
+This tests kernel job lifetime after assignment. It leaves the creation-to-
+assignment gap, AppContainer profile cleanup and service-wide restart open.

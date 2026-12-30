@@ -3,12 +3,33 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scripts import windows_broker_v2 as broker
 
 
 class BudgetTests(unittest.TestCase):
+    def test_controller_death_requires_both_exits(self):
+        for waits, codes, success in (
+            ([258, 258, 0, 0], [71, 0], True),
+            ([0], [], False),
+            ([258, 0], [], False),
+            ([258, 258, 258], [], False),
+            ([258, 258, 0], [1], False),
+            ([258, 258, 0, 258], [71], False),
+            ([258, 258, 0, 0], [71, 13], False),
+        ):
+            with self.subTest(waits=waits, codes=codes):
+                win = Mock(WAIT_TIMEOUT=258)
+                win.WaitForSingleObject.side_effect = waits
+                win.GetExitCodeProcess.side_effect = codes
+                if success:
+                    broker._check_death(win, 100, 200)
+                    win.TerminateProcess.assert_called_once_with(100, 71)
+                else:
+                    with self.assertRaises(broker.PilotError):
+                        broker._check_death(win, 100, 200)
+
     def test_each_budget_field_required(self):
         limits = broker.jobs._Limits()
         limits.basic.flags = 0x230A

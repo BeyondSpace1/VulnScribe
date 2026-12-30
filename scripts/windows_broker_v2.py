@@ -69,6 +69,22 @@ def _build(work):
     return str(work / "budget.exe")
 
 
+def _check_death(win, controller, worker):
+    # The controller owns the sole job handle. Never signal the worker here.
+    if win.WaitForSingleObject(controller, 0) != win.WAIT_TIMEOUT:
+        raise PilotError("Controller lost before termination")
+    if win.WaitForSingleObject(worker, 0) != win.WAIT_TIMEOUT:
+        raise PilotError("Worker lost before controller termination")
+    win.TerminateProcess(controller, 71)
+    if win.WaitForSingleObject(controller, 2000) != 0 or win.GetExitCodeProcess(controller) != 71:
+        raise PilotError("Controller termination unconfirmed")
+    if win.WaitForSingleObject(worker, 2000) != 0:
+        raise PilotError("Worker survived controller termination")
+    # The holder reports 13 on its own timeout and 10-15 on fixture errors.
+    if win.GetExitCodeProcess(worker) in range(10, 16):
+        raise PilotError("Worker exited through fixture failure")
+
+
 def _exercise(api, executable):
     import _winapi as win
 
@@ -122,6 +138,27 @@ def _exercise(api, executable):
             actual = win.GetExitCodeProcess(child[0])
             if actual != code:
                 raise PilotError(f"Unexpected budget worker status {actual}, expected {code}")
+
+        # Use a separate job so the observer cannot keep it alive. The
+        # suspended controller is outside this job and runs no fixture code.
+        controller = spawn()[0]
+        armed, armed_name = event()
+        _, blocked_name = event()
+        blocked = spawn(armed_name, blocked_name)
+        with ExitStack() as owner:
+            transient = api.CreateJobObjectW(None, None)
+            if not transient:
+                raise PilotError("Controller job creation failed")
+            owner.callback(_close_job, api, transient)
+            _configure(api, transient)
+            jobs._assign(api, transient, blocked[0])
+            win.DuplicateHandle(
+                win.GetCurrentProcess(), transient, controller, 0, False, win.DUPLICATE_SAME_ACCESS,
+            )
+        if api.ResumeThread(blocked[1]) != 1 or win.WaitForSingleObject(armed, 4000) != 0:
+            raise PilotError("Controller fixture readiness unconfirmed")
+        _check_death(win, controller, blocked[0])
+        print("Windows v2 confirmed worker exit after sole job owner termination")
 
         ready, ready_name = event()
         release, release_name = event()
