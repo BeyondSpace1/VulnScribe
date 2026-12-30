@@ -51,10 +51,12 @@ def _inspect():
 
 def _batch():
     leaf = _inspect()
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        jobs = [pool.submit(probe, frame_size=size) for size in (128, 256)]
-        replies = [job.result() for job in jobs]
-    _confirm_idle(leaf)
+    try:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            jobs = [pool.submit(probe, frame_size=size) for size in (128, 256)]
+            replies = [job.result() for job in jobs]
+    finally:
+        _confirm_idle(leaf)
     if replies != [(132, 71), (260, 71)]:
         raise PilotError("Broker batch unconfirmed")
     return len(replies)

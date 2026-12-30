@@ -333,3 +333,12 @@ release the name before job teardown is confirmed. A name collision can
 deny service. Standalone transport tests are separate. The process contention
 test uses one account. Before real dispatch require a trusted shared broker,
 aggregate kernel limits, cross-account tests and verified cleanup after failure.
+
+### Linux broker batch failures
+
+After initial admission, the synthetic batch rechecks task count, membership
+and budgets after executor shutdown, including when a job raises or the
+controller unwinds on interruption. A failed check takes precedence over
+the job error. Passing this check never converts a failed batch into success.
+Abrupt controller death can bypass Python cleanup. Service teardown still
+requires separate verification.

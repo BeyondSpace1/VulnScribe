@@ -46,6 +46,31 @@ class BrokerTests(unittest.TestCase):
                 self.assertEqual(broker._batch(), 2)
                 self.assertEqual(inspect.call_count, 2)
 
+    def test_failure_and_cancellation_still_check_idle(self):
+        leaf = Path("fixture")
+        for error in (broker.PilotError, KeyboardInterrupt):
+            with (
+                self.subTest(error=error),
+                patch.object(broker, "_inspect", return_value=leaf),
+                patch.object(broker, "probe", side_effect=error),
+                patch.object(broker, "_confirm_idle") as idle,
+            ):
+                with self.assertRaises(error):
+                    broker._batch()
+                idle.assert_called_once_with(leaf)
+
+    def test_residual_tasks_after_failure_take_priority(self):
+        with TemporaryDirectory() as folder:
+            leaf = Path(folder)
+            (leaf / "pids.current").write_text("2")
+            with (
+                patch.object(broker, "_inspect", return_value=leaf),
+                patch.object(broker, "probe", side_effect=RuntimeError),
+                patch.object(broker.time, "monotonic", side_effect=[0, 1]),
+                self.assertRaisesRegex(broker.PilotError, "cleanup unconfirmed"),
+            ):
+                broker._batch()
+
     def test_bad_reply_or_cleanup_never_reports_success(self):
         with TemporaryDirectory() as folder:
             leaf = Path(folder)
