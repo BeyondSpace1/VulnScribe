@@ -6,9 +6,12 @@ import secrets
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
+from threading import Barrier, BrokenBarrierError, Lock
 
+from scripts.windows_appcontainer_probe import _run_container
 from scripts.worker_admission import pilot_slot
 from vulnscribe.security import windows_job as jobs
 from vulnscribe.security.windows_restricted import _cleanup
@@ -35,6 +38,7 @@ def _verify(api, job):
     ) or length.value != ct.sizeof(actual):
         raise PilotError("Aggregate job query failed")
     _validate(actual)
+    return actual
 
 
 def _configure(api, job):
@@ -145,6 +149,62 @@ def _exercise(api, executable):
         expect(recovery, 0)
         _verify(api, job)
     print("Windows v2 rejected third assignment and excess commit, then recovered")
+
+
+class _ContainerPair:
+    """One-shot gate for already assigned, identity-checked suspended children."""
+
+    def __init__(self, api, job):
+        self.api = api
+        self.job = job
+        self._identities = set()
+        self._lock = Lock()
+        self._ready = Barrier(2, action=self.check_limits, timeout=75)
+
+    def check_limits(self):
+        return _verify(self.api, self.job)
+
+    def admit(self, sid):
+        with self._lock:
+            if not sid or sid in self._identities or len(self._identities) >= 2:
+                self._ready.abort()
+                raise PilotError("Distinct AppContainer identities required")
+            self._identities.add(sid)
+        try:
+            self._ready.wait()
+        except BrokenBarrierError:
+            raise PilotError("AppContainer pair incomplete") from None
+
+    def run(self):
+        try:
+            _run_container(exercise=True, network=True, pair=self)
+        except BaseException:
+            self._ready.abort()
+            raise
+
+
+def verify_containers():
+    api = jobs._kernel()
+    with pilot_slot(), ExitStack() as stack:
+        job = api.CreateJobObjectW(None, None)
+        if not job:
+            raise PilotError("Shared AppContainer job unavailable")
+        stack.callback(_close_job, api, job)
+        _configure(api, job)
+        pair = _ContainerPair(api, job)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            workers = [pool.submit(pair.run) for _ in range(2)]
+            for result in workers:
+                result.result()
+        peak = pair.check_limits().peak_job
+        if not (8 << 20) <= peak <= (184 << 20):
+            raise PilotError("Unexpected shared memory counter")
+    print("Windows v2 verified two distinct AppContainers, shared limits and cleanup")
+
+
+def _close_job(api, job):
+    if not api.CloseHandle(job):
+        raise PilotError("Shared job cleanup failed")
 
 
 def verify():

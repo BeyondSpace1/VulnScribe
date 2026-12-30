@@ -7,7 +7,7 @@ import socket
 import subprocess
 import tempfile
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 
 from scripts.worker_admission import pilot_slot
@@ -65,7 +65,9 @@ def probe_appcontainer(*, exercise=False, network=False):
         _run_container(exercise=exercise, network=network)
 
 
-def _run_container(*, exercise, network):
+def _run_container(*, exercise, network, pair=None):
+    if pair is not None and not (exercise and network):
+        raise PilotError("Paired workers require full access checks")
     kernel = _kernel()
     import _winapi
 
@@ -183,7 +185,8 @@ def _run_container(*, exercise, network):
         paths.update(SystemRoot=root, windir=root, SystemDrive=os.path.splitdrive(root)[0])
         entries = [f"{key}={paths[key]}" for key in sorted(paths, key=str.casefold)]
         env = ct.create_unicode_buffer("\0".join(entries) + "\0")
-        with _job(kernel) as job:
+        scope = _job(kernel) if pair is None else nullcontext(pair.job)
+        with scope as job:
             _require(api.CreateProcessAsUserW(
                 filtered,
                 executable, cmd, None, None, False, 0x00080404 | (0 if exercise else subprocess.CREATE_NO_WINDOW),
@@ -192,7 +195,9 @@ def _run_container(*, exercise, network):
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
             def confirm_exit():
-                if _winapi.WaitForSingleObject(info.process, 5000) != 0:
+                if pair is not None:
+                    _cleanup(_winapi, info.process)
+                elif _winapi.WaitForSingleObject(info.process, 5000) != 0:
                     _cleanup(_winapi, info.process)
 
             stack.callback(confirm_exit)
@@ -203,6 +208,8 @@ def _run_container(*, exercise, network):
             _verify_identity(api, token, expected)
             if _winapi.WaitForSingleObject(info.process, 0) != _winapi.WAIT_TIMEOUT:
                 raise PilotError("Unexpected child exit")
+            if pair is not None:
+                pair.admit(expected)
             if exercise:
                 kernel.ResumeThread.argtypes = [_H]
                 # Convert Unix nanoseconds to Windows FILETIME ticks.
@@ -219,7 +226,9 @@ def _run_container(*, exercise, network):
                     print("Windows filtering drop confirmed for exact loopback TCP tuple")
                 elif code != (73 if network else 74):
                     raise PilotError(f"Access check failed: {code}")
-                if network:
+                if pair is not None:
+                    pair.check_limits()
+                elif network:
                     # The failed commit can raise the peak counter. The child
                     # verifies that the entire requested region stayed reserved.
                     peak = _read_limits(kernel, job).peak_job

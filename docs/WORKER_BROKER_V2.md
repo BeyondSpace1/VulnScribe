@@ -49,6 +49,14 @@ The second worker's 32 MiB commit must fail and leave its region reserved.
 After the holder exits, a fresh worker in the same job must commit and touch
 32 MiB successfully. The broker reads limits before and after the exercise.
 
-This is a resource test under the runner account. It does not combine the
-separate AppContainer fixture with the shared job or demonstrate aggregate
-CPU throttling, cross-account isolation or real scan containment.
+The standalone pressure fixture uses the runner account. A separate Windows
+test calls `verify_containers()` with the same two-process policy. It creates
+two temporary profiles and assigns both suspended processes to one new job.
+Each must pass the existing token, package SID, capability and job checks.
+Neither resumes before the broker sees distinct SIDs and rechecks limits.
+Each then performs the fixed memory, file and loopback denial checks against
+its own marker and listener. Cleanup must finish before releasing admission.
+The peak counter includes attempted commits and is diagnostic only.
+
+This does not establish cross-account containment, peer data isolation,
+aggregate CPU throttling or safe execution of real scan inputs.
