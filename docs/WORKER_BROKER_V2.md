@@ -34,6 +34,22 @@ service teardown. The memory ceiling and swap settings are read back only.
 This does not exercise the user manager launcher or induce an OOM kill. The budget covers one service, excludes
 other accounts' services and is not a machine-wide quota. No trusted host service, real scan activation or release is included.
 
+## Linux peer file check
+
+The v2 verification service creates two anonymous memory files. Each child
+inherits its own file plus standard streams and installs the existing resource
+limits and syscall filter before signaling readiness. The broker checks each
+live descriptor table and compares the owner file identity to its original.
+Both children stay alive while each reads and appends to its own marker and
+attempts read-only and write-only opens of its peer's live procfs descriptor
+path. Only EPERM counts as denial. Wrong bytes, unexpected handles, incomplete
+handshakes or failed exits stop verification. The broker checks idle membership
+again before pressure testing. No marker contents are logged.
+
+This verifies descriptor separation and filtered file opens for synthetic
+workers under one UID. It does not prove general cross-account isolation,
+peer memory isolation or confinement of a real scanner.
+
 ## Windows x64 budget fixture
 
 Run `python -E -S -m scripts.windows_broker_v2` on the Windows pilot host

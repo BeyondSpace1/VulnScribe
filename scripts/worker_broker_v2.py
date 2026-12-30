@@ -77,9 +77,12 @@ def main():
     if sys.argv[1:] in (["--child"], ["--verify"]):
         with pilot_slot():
             if sys.argv[1:] == ["--verify"]:
+                from scripts.worker_peers_v2 import verify_peers
                 from scripts.worker_pressure_v2 import verify_pressure
 
                 leaf = _inspect()
+                verify_peers()
+                _confirm_idle(leaf)
                 verify_pressure(leaf)
                 _confirm_idle(leaf)
             completed = _batch()
