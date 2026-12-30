@@ -25,8 +25,12 @@ replies. The service manager owns group termination. A missing service or
 failed check stops the run. There is no unrestricted retry.
 
 The tests cover simulated accounting, real synthetic Linux transport, failed
-admission, residual tasks and invalid output. They do not demonstrate native
-enforcement of this new profile. Verify counters and group teardown on a
-delegated host before relying on it. The budget covers one service, excludes
+admission, residual tasks and invalid output. A separate Linux CI step runs the fixed
+verification mode under an unprivileged UID in a transient system service.
+It checks two child PIDs, two dispatch threads and one coordinator, rejection
+of a sixth task with a pids.events increment, CPU throttling, positive memory
+growth, both replies and cleanup. A second pair must then succeed before
+service teardown. The memory ceiling and swap settings are read back only.
+This does not exercise the user manager launcher or induce an OOM kill. The budget covers one service, excludes
 other accounts' services and is not a machine-wide quota. No Windows broker,
 trusted host service, real scan activation or release is included.

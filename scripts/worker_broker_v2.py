@@ -54,22 +54,34 @@ def _batch():
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         jobs = [pool.submit(probe, frame_size=size) for size in (128, 256)]
         replies = [job.result() for job in jobs]
+    _confirm_idle(leaf)
+    if replies != [(132, 71), (260, 71)]:
+        raise PilotError("Broker batch unconfirmed")
+    return len(replies)
+
+
+def _confirm_idle(leaf):
     # A joined thread may still be disappearing from kernel task accounting.
     deadline = time.monotonic() + 0.5
     while (leaf / "pids.current").read_text().strip() != "1":
         if time.monotonic() >= deadline:
             raise PilotError("Broker cleanup unconfirmed")
         time.sleep(0.01)
-    if _inspect() != leaf or replies != [(132, 71), (260, 71)]:
-        raise PilotError("Broker batch unconfirmed")
-    return len(replies)
+    if _inspect() != leaf:
+        raise PilotError("Broker membership changed")
 
 
 def main():
     if sys.platform != "linux" or os.geteuid() == 0:
         raise PilotError("Unprivileged Linux required")
-    if sys.argv[1:] == ["--child"]:
+    if sys.argv[1:] in (["--child"], ["--verify"]):
         with pilot_slot():
+            if sys.argv[1:] == ["--verify"]:
+                from scripts.worker_pressure_v2 import verify_pressure
+
+                leaf = _inspect()
+                verify_pressure(leaf)
+                _confirm_idle(leaf)
             completed = _batch()
         print(f"Broker v2 verified {completed} synthetic replies and cleanup")
         return

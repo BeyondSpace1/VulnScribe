@@ -3,9 +3,10 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scripts import worker_broker_v2 as broker
+from scripts import worker_pressure_v2 as pressure
 
 
 class BrokerTests(unittest.TestCase):
@@ -83,3 +84,19 @@ class BrokerTests(unittest.TestCase):
         ):
             broker.main()
         batch.assert_not_called()
+
+    def test_task_failure_requires_kernel_evidence(self):
+        with TemporaryDirectory() as folder:
+            leaf = Path(folder)
+            pid = os.getpid()
+            children = [Mock(pid=pid + 1), Mock(pid=pid + 2)]
+            (leaf / "cgroup.procs").write_text(f"{pid}\n{pid + 1}\n{pid + 2}")
+            (leaf / "pids.current").write_text("5")
+            with (
+                patch.object(pressure, "Thread") as thread,
+                patch.object(pressure, "_counter", side_effect=[3, 3, 3, 4]),
+            ):
+                thread.return_value.start.side_effect = RuntimeError
+                with self.assertRaisesRegex(broker.PilotError, "kernel task rejection"):
+                    pressure._check_capacity(leaf, children)
+                pressure._check_capacity(leaf, children)
