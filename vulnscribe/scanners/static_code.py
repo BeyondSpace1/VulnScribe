@@ -15,6 +15,45 @@ from vulnscribe.security.limits import (
 )
 
 
+def _script_lines(lines):
+    """Mask ordinary JS/TS quotes and comments, preserving original line offsets.
+
+    Keep ambiguous slash and template syntax visible for manual review.
+    """
+    block = False
+    for line in lines:
+        visible = list(line)
+        i = 0
+        while i < len(line):
+            if block:
+                end = line.find("*/", i)
+                stop = len(line) if end < 0 else end + 2
+                visible[i:stop] = " " * (stop - i)
+                block = end < 0
+                i = stop
+            elif line.startswith("//", i):
+                visible[i:] = " " * (len(line) - i)
+                break
+            elif line.startswith("/*", i):
+                block = True
+                visible[i:i + 2] = "  "
+                i += 2
+            elif line[i] in "/`":
+                break
+            elif line[i] in ("'", '"'):
+                start = i
+                i += 1
+                while i < len(line) and line[i] != line[start]:
+                    i += 2 if line[i] == "\\" else 1
+                if i >= len(line):
+                    break
+                i += 1
+                visible[start:i] = "_" * (i - start)
+            else:
+                i += 1
+        yield "".join(visible)
+
+
 class StaticCodeScanner(BaseScanner):
     scanner_name = "static-code-patterns"
     RULES: ClassVar = [
@@ -133,20 +172,31 @@ class StaticCodeScanner(BaseScanner):
             if tree is not None and sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
                 raise AnalysisLimitError("Source exceeds parser limits")
 
+        searchable = source_lines
+        if language in {"javascript", "typescript"}:
+            searchable = list(_script_lines(source_lines))
+
         for rule in self.RULES:
             if language not in rule["langs"]:
                 continue
 
-            # AST-based detection for direct Python eval()/exec() calls.
-            if rule["id"] == "VS-PY-001" and language == "python":
+            # Only actual calls qualify, including calls spanning multiple lines.
+            if rule["id"] in {"VS-PY-001", "VS-PY-002"} and language == "python":
                 if tree is None:
                     continue
 
                 for node in ast.walk(tree):
-                    if not (
-                        isinstance(node, ast.Call)
-                        and isinstance(node.func, ast.Name)
-                        and node.func.id in {"eval", "exec"}
+                    if not isinstance(node, ast.Call):
+                        continue
+                    func = node.func
+                    if rule["id"] == "VS-PY-001":
+                        if not isinstance(func, ast.Name) or func.id not in {"eval", "exec"}:
+                            continue
+                    elif not (
+                        isinstance(func, ast.Attribute)
+                        and func.attr in {"load", "loads"}
+                        and isinstance(func.value, ast.Name)
+                        and func.value.id == "pickle"
                     ):
                         continue
 
@@ -320,14 +370,25 @@ class StaticCodeScanner(BaseScanner):
 
             # Regex-based checks for the remaining rules.
             for line_no, line in enumerate(source_lines, 1):
-                if not re.search(rule["pattern"], line, re.IGNORECASE):
+                if not re.search(rule["pattern"], searchable[line_no - 1], re.IGNORECASE):
                     continue
+
+                title, description = rule["title"], rule["desc"]
+                if rule["id"] == "VS-PY-004":
+                    if line.lstrip().startswith("#"):
+                        title = "Possible credential in comment text"
+                    else:
+                        title = "Potential hardcoded credential or example"
+                    description = (
+                        "A credential-like literal appears in source text. Review whether "
+                        "it is sensitive, including in comments, strings and examples."
+                    )
 
                 cwe_num = rule["cwe"].split("-")[-1]
                 add_finding(Finding(
                     rule_id=rule["id"],
-                    title=rule["title"],
-                    description=rule["desc"],
+                    title=title,
+                    description=description,
                     severity=rule["severity"],
                     confidence=rule["confidence"],
                     cwe_id=rule["cwe"],
