@@ -21,10 +21,10 @@ except PilotBusy:
 
 class AdmissionTests(unittest.TestCase):
     def test_socket_denial_is_not_busy_or_success(self):
-        with patch("scripts.worker_admission.socket.socket", side_effect=OSError(errno.EPERM, "")):
-            with self.assertRaises(PilotError) as caught:
-                with _linux_slot():
-                    self.fail("unexpected admission")
+        with patch("scripts.worker_admission.socket") as sockets:
+            sockets.socket.side_effect = OSError(errno.EPERM, "")
+            with self.assertRaises(PilotError) as caught, _linux_slot():
+                self.fail("unexpected admission")
             self.assertNotIsInstance(caught.exception, PilotBusy)
 
     @unittest.skipUnless(sys.platform in ("linux", "win32"), "Native pilot only")
@@ -35,8 +35,7 @@ class AdmissionTests(unittest.TestCase):
                 cwd=Path(__file__).resolve().parents[1], timeout=10, check=False,
             ).returncode
 
-        with self.assertRaisesRegex(RuntimeError, "simulate cancellation"):
-            with pilot_slot():
-                self.assertEqual(client(), 23)
-                raise RuntimeError("simulate cancellation")
+        with self.assertRaisesRegex(RuntimeError, "simulate cancellation"), pilot_slot():
+            self.assertEqual(client(), 23)
+            raise RuntimeError("simulate cancellation")
         self.assertEqual(client(), 0)
