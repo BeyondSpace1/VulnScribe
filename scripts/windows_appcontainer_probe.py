@@ -10,7 +10,13 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from vulnscribe.security.windows_job import _assign, _job, _kernel, _read_limits, _verify_memory_peak
+from vulnscribe.security.windows_job import (
+    _assign,
+    _job,
+    _kernel,
+    _read_limits,
+    _verify_memory_peak,
+)
 from vulnscribe.security.windows_restricted import (
     _D,
     _H,
