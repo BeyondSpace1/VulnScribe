@@ -32,5 +32,23 @@ of a sixth task with a pids.events increment, CPU throttling, positive memory
 growth, both replies and cleanup. A second pair must then succeed before
 service teardown. The memory ceiling and swap settings are read back only.
 This does not exercise the user manager launcher or induce an OOM kill. The budget covers one service, excludes
-other accounts' services and is not a machine-wide quota. No Windows broker,
-trusted host service, real scan activation or release is included.
+other accounts' services and is not a machine-wide quota. No trusted host service, real scan activation or release is included.
+
+## Windows x64 budget fixture
+
+Run `python -E -S -m scripts.windows_broker_v2` on the Windows pilot host
+with the existing MSVC toolchain. The fixed test uses a separate unnamed
+Job Object with two active processes, 48 MiB per process, 56 MiB shared,
+two seconds of user CPU time per process and termination on last handle close.
+These small test budgets exercise rejection without exhausting host memory.
+The broker and compiler are outside the job.
+
+One worker holds 32 MiB while a second is assigned suspended. A third
+suspended process must fail assignment and terminate without resuming.
+The second worker's 32 MiB commit must fail and leave its region reserved.
+After the holder exits, a fresh worker in the same job must commit and touch
+32 MiB successfully. The broker reads limits before and after the exercise.
+
+This is a resource test under the runner account. It does not combine the
+separate AppContainer fixture with the shared job or demonstrate aggregate
+CPU throttling, cross-account isolation or real scan containment.

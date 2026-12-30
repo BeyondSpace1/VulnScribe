@@ -1,0 +1,164 @@
+"""Windows x64 synthetic budget verification. No artifact or command input."""
+
+import ctypes as ct
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+from contextlib import ExitStack
+from pathlib import Path
+
+from scripts.worker_admission import pilot_slot
+from vulnscribe.security.windows_job import (
+    _CPU_TICKS,
+    _EXTENDED,
+    _FLAGS,
+    _Limits,
+    _assign,
+    _kernel,
+)
+from vulnscribe.security.windows_restricted import _cleanup
+from vulnscribe.security.worker_probe import PilotError
+
+_PROCESS_MEMORY = 0x0100
+_POLICY = _FLAGS | _PROCESS_MEMORY
+
+
+def _validate(limits):
+    if (
+        limits.basic.flags != _POLICY or limits.basic.active != 2
+        or limits.basic.process_time != _CPU_TICKS
+        or limits.process_memory != 48 << 20 or limits.job_memory != 56 << 20
+    ):
+        raise PilotError("Aggregate job policy mismatch")
+
+
+def _verify(api, job):
+    actual = _Limits()
+    length = ct.c_uint32()
+    if not api.QueryInformationJobObject(
+        job, _EXTENDED, ct.byref(actual), ct.sizeof(actual), ct.byref(length)
+    ) or length.value != ct.sizeof(actual):
+        raise PilotError("Aggregate job query failed")
+    _validate(actual)
+
+
+def _configure(api, job):
+    limits = _Limits()
+    limits.basic.flags = _POLICY
+    limits.basic.active = 2
+    limits.basic.process_time = _CPU_TICKS
+    limits.process_memory = 48 << 20
+    limits.job_memory = 56 << 20
+    if not api.SetInformationJobObject(job, _EXTENDED, ct.byref(limits), ct.sizeof(limits)):
+        raise PilotError("Aggregate job configuration failed")
+    _verify(api, job)
+
+
+def _build(work):
+    vc = (Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio/2022/Enterprise"
+          / "VC/Auxiliary/Build/vcvars64.bat")
+    if not vc.is_file():
+        raise PilotError("MSVC unavailable")
+    fixture = Path(__file__).resolve().parents[1] / "tests/fixtures/windows_budget_v2.c"
+    (work / "budget.c").write_bytes(fixture.read_bytes())
+    (work / "build.cmd").write_text(
+        f'@call "{vc}" >nul || exit /b 1\ncl /nologo /MT /W4 budget.c /Fe:budget.exe\n',
+        encoding="ascii",
+    )
+    command = Path(os.environ["SystemRoot"]) / "System32/cmd.exe"
+    subprocess.run([str(command), "/d", "/c", "build.cmd"], check=True, cwd=work, timeout=60)
+    return str(work / "budget.exe")
+
+
+def _exercise(api, executable):
+    import _winapi as win
+
+    handle = ct.c_void_p
+    api.CreateEventW.argtypes = [handle, ct.c_int, ct.c_int, ct.c_wchar_p]
+    api.CreateEventW.restype = handle
+    api.SetEvent.argtypes = [handle]
+    api.AssignProcessToJobObject.argtypes = [handle, handle]
+    api.IsProcessInJob.argtypes = [handle, handle, ct.POINTER(ct.c_int)]
+    api.ResumeThread.argtypes = [handle]
+    api.ResumeThread.restype = ct.c_uint32
+
+    with ExitStack() as stack:
+        job = api.CreateJobObjectW(None, None)
+        if not job:
+            raise PilotError("Aggregate job creation failed")
+        stack.callback(win.CloseHandle, job)
+        _configure(api, job)
+
+        def event():
+            name = "Local\\VulnScribeV2-" + secrets.token_hex(16)
+            ct.set_last_error(0)
+            obj = api.CreateEventW(None, True, False, name)
+            error = ct.get_last_error()
+            if not obj:
+                raise PilotError("Control event unavailable")
+            stack.callback(win.CloseHandle, obj)
+            if error:
+                raise PilotError("Control event collision")
+            return obj, name
+
+        def spawn(*names):
+            process, thread, _, _ = win.CreateProcess(
+                executable, subprocess.list2cmdline([executable, *names]), None, None,
+                False, 4 | subprocess.CREATE_NO_WINDOW, {"SystemRoot": os.environ["SystemRoot"]},
+                os.path.dirname(executable), subprocess.STARTUPINFO(),
+            )
+            stack.callback(win.CloseHandle, process)
+            stack.callback(win.CloseHandle, thread)
+            stack.callback(_cleanup, win, process)
+            return process, thread
+
+        def start(child):
+            _assign(api, job, child[0])
+            if api.ResumeThread(child[1]) != 1:
+                raise PilotError("Worker resume failed")
+
+        def expect(child, code):
+            if win.WaitForSingleObject(child[0], 4000) != 0:
+                raise PilotError("Budget worker timeout")
+            actual = win.GetExitCodeProcess(child[0])
+            if actual != code:
+                raise PilotError(f"Unexpected budget worker status {actual}, expected {code}")
+
+        ready, ready_name = event()
+        release, release_name = event()
+        holder = spawn(ready_name, release_name)
+        start(holder)
+        if win.WaitForSingleObject(ready, 4000) != 0:
+            raise PilotError("First allocation unconfirmed")
+        contender = spawn()
+        _assign(api, job, contender[0])
+        excess = spawn()
+        if api.AssignProcessToJobObject(job, excess[0]):
+            raise PilotError("Third process admitted")
+        if win.WaitForSingleObject(excess[0], 2000) != 0:
+            raise PilotError("Excess process termination unconfirmed")
+        if api.ResumeThread(contender[1]) != 1:
+            raise PilotError("Second worker resume failed")
+        expect(contender, 41)
+        if win.WaitForSingleObject(holder[0], 0) != win.WAIT_TIMEOUT or not api.SetEvent(release):
+            raise PilotError("Holder lost before release")
+        expect(holder, 0)
+        recovery = spawn()
+        start(recovery)
+        expect(recovery, 0)
+        _verify(api, job)
+    print("Windows v2 rejected third assignment and excess commit, then recovered")
+
+
+def verify():
+    api = _kernel()
+    with pilot_slot(), tempfile.TemporaryDirectory() as folder:
+        _exercise(api, _build(Path(folder)))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:]:
+        raise SystemExit("No inputs accepted")
+    verify()
