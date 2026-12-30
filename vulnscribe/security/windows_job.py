@@ -77,7 +77,7 @@ def _read_limits(api, handle):
 def _verify_memory_peak(api, handle):
     actual = _read_limits(api, handle)
     if not (8 << 20) <= actual.peak_job <= _MEMORY:
-        raise PilotError("Job peak memory outside expected bounds")
+        raise PilotError(f"Job peak outside bounds: {actual.peak_job}, process: {actual.peak_process}")
     return actual.peak_job
 
 
