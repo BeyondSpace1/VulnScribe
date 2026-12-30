@@ -102,3 +102,50 @@ for operation in (lambda: os.open("/dev/null", os.O_RDONLY), socket.socket, os.f
         self.assertEqual(len(children), 1)
         terminate.assert_called_once_with(children[0].pid, pilot.signal.SIGKILL)
         self.assertIsNotNone(children[0].returncode)
+
+    def test_abnormal_exit_discards_complete_reply_and_recovers(self):
+        children = []
+        spawn = subprocess.Popen
+        # A disposable stand-in returns the correct frame, then exits unsuccessfully.
+        script = (
+            "import os, signal, sys\n"
+            "data = sys.stdin.buffer.read(261)\n"
+            "os.write(1, data.replace(b'ping', b'pong'))\n"
+            "os.kill(os.getpid(), signal.SIGKILL)"
+        )
+
+        def failed_worker(command, **kwargs):
+            child = spawn([sys.executable, "-I", "-S", "-c", script], **kwargs)
+            children.append(child)
+            return child
+
+        with (
+            patch.object(subprocess, "Popen", side_effect=failed_worker),
+            patch.object(pilot, "_decode") as decode,
+            self.assertRaisesRegex(pilot.PilotError, "Worker failed"),
+        ):
+            pilot.probe()
+        decode.assert_not_called()
+        self.assertEqual(children[0].returncode, -pilot.signal.SIGKILL)
+        self.assertTrue(children[0].stdin.closed and children[0].stdout.closed)
+        pilot.probe()
+
+    def test_cancel_during_read_reaps_worker_and_recovers(self):
+        children = []
+        spawn = subprocess.Popen
+
+        def record(*args, **kwargs):
+            children.append(spawn(*args, **kwargs))
+            return children[-1]
+
+        with (
+            patch.object(subprocess, "Popen", side_effect=record),
+            patch.object(pilot.selectors, "DefaultSelector") as selector,
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            selector.return_value.__enter__.return_value.select.side_effect = KeyboardInterrupt
+            pilot.probe()
+        child = children[0]
+        self.assertIsNotNone(child.returncode)
+        self.assertTrue(child.stdin.closed and child.stdout.closed)
+        pilot.probe()

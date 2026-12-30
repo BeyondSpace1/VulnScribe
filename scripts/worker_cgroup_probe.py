@@ -1,11 +1,13 @@
 """Synthetic Linux test inside a new transient user service. No external inputs."""
 
 import errno
+import mmap
 import os
 import socket
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from scripts.worker_pilot import run_pilot
@@ -51,6 +53,25 @@ def _access_checks():
             raise PilotError("Access unexpectedly allowed")
 
 
+@contextmanager
+def _memory_checks():
+    """Touch a bounded private mapping, then require address-space rejection."""
+    with mmap.mmap(-1, 8 << 20, flags=mmap.MAP_PRIVATE) as pages:
+        for offset in range(0, len(pages), mmap.PAGESIZE):
+            pages[offset] = 1
+        try:
+            excess = mmap.mmap(-1, (128 << 20) + mmap.PAGESIZE, flags=mmap.MAP_PRIVATE)
+        except OSError as exc:
+            if exc.errno != errno.ENOMEM:
+                raise PilotError("Unexpected mapping failure") from None
+        else:
+            excess.close()
+            raise PilotError("Oversized mapping accepted")
+        if pages[0] != 1 or pages[-mmap.PAGESIZE] != 1:
+            raise PilotError("Mapping lost after rejection")
+        yield
+
+
 def _exercise():
     path = Path("/proc/self/cgroup").read_text().strip()
     if not path.startswith("0::/") or "\n" in path:
@@ -76,8 +97,15 @@ def _exercise():
     with (
         (leaf / "cpu.stat").open("rb", buffering=0) as before,
         (leaf / "cpu.stat").open("rb", buffering=0) as after,
+        (leaf / "memory.current").open("rb", buffering=0) as idle,
+        (leaf / "memory.current").open("rb", buffering=0) as loaded,
     ):
         _access_checks()
+        baseline = int(idle.read(64))
+        with _memory_checks():
+            delta = int(loaded.read(64)) - baseline
+            if delta < 4 << 20:
+                raise PilotError("Memory charge unconfirmed")
         initial = dict(row.split() for row in before.read(4096).splitlines())
         end = time.monotonic() + 0.6
         while time.monotonic() < end:
@@ -85,6 +113,7 @@ def _exercise():
         counters = dict(row.split() for row in after.read(4096).splitlines())
         if int(counters[b"nr_throttled"]) <= int(initial[b"nr_throttled"]):
             raise PilotError("CPU throttling unconfirmed")
+    print(f"Memory charge increase {delta} bytes. Oversized address mapping denied.")
     print("Task rejection and CPU throttling observed. Memory and swap settings verified.")
     print("Same worker verified file and socket denial under resource limits.")
 

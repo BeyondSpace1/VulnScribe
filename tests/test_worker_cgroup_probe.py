@@ -36,7 +36,8 @@ class ServiceTests(unittest.TestCase):
     def test_filter_in_disposable_process(self):
         subprocess.run([
             sys.executable, "-E", "-S", "-c",
-            "from scripts.worker_cgroup_probe import _access_checks; _access_checks()",
+            "from scripts.worker_cgroup_probe import _access_checks, _memory_checks\n"
+            "_access_checks()\nwith _memory_checks(): pass",
         ], check=True, timeout=10, cwd=probe.Path(__file__).resolve().parents[1])
 
     def test_missing_filter_or_unrelated_failure_cannot_pass(self):

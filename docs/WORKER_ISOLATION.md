@@ -169,12 +169,12 @@ Run `python -m scripts.worker_cgroup_probe` on a dedicated Linux test
 host with a delegated systemd user manager and cgroup v2. The transient
 unit requests a one-task limit, 25% CPU, 128 MiB memory and zero swap.
 The synthetic child verifies task rejection and CPU throttling using
-kernel counters. Memory and swap are checked by readback only.
+kernel counters. The child also measures memory charged during a bounded allocation.
 
 The Ubuntu CI job runs the same child in a temporary system service
 as the unprivileged runner, with a private network and read-only system
 directories. It checks kernel counters for task denial and CPU throttling.
-Memory and swap are configuration checks only. This synthetic job does
+Swap is checked by readback only. This synthetic job does
 not establish a production worker identity or authorize scan dispatch.
 
 The portable test suite simulates cgroup files. The broker must still provision and
@@ -284,7 +284,15 @@ Keep real dispatch disabled. The Linux service now checks task rejection and
 a maximum 25% CPU quota, then applies process limits and seccomp in that
 same worker. File opens and TCP socket creation must succeed before filtering
 and return EPERM afterward. The worker reads preopened CPU counters before and after
-a bounded spin under the filter. Memory and swap limits are read back only.
+a bounded spin under the filter. The same process touches 8 MiB of private pages and requires at least
+4 MiB growth in memory.current, allowing for accounting variation. A mapping
+larger than the 128 MiB address-space limit must fail with ENOMEM. This
+verifies RLIMIT_AS and cgroup accounting. The cgroup OOM threshold and swap
+limit remain readback checks. No intentional OOM kill is requested.
+
+Separate Linux transport tests interrupt the broker during response polling
+and simulate a worker terminated by SIGKILL after writing a complete reply.
+They require pipe closure, child reaping and a successful subsequent job.
 A fixed transient service name limits this launcher to one active unit per
 systemd user manager. CI launches the child directly in a system unit and does not test this naming policy.
 Other accounts and the standalone transport are outside
