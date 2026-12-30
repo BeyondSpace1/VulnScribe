@@ -365,3 +365,45 @@ only the controller. It checks both exits before the holder's eight-second
 timeout, rejects fixture errors and then runs the aggregate recovery exercise.
 This tests kernel job lifetime after assignment. It leaves the creation-to-
 assignment gap, AppContainer profile cleanup and service-wide restart open.
+
+### Linux service and account check
+
+The disposable Ubuntu workflow runs scripts/worker_service_check.sh. A runner
+service reserves admission and creates a separate-session sleeper. A second
+service as nobody joins that private network namespace and must report
+PilotBusy. Only the first main process receives SIGKILL from the observer.
+Require removal of its two-task cgroup and successful reuse of the unit
+name by nobody. Recovery uses a fresh namespace. This check covers cooperative
+admission across two UIDs, not a machine-wide quota or cross-namespace denial.
+
+### In-process workload baseline
+
+Run python -B -m scripts.worker_workloads from the checkout on Linux with
+project dependencies. Each row uses one fresh process and one or two threads.
+Measurements include construction and serialization. RSS includes imports.
+Python 3.12.16 local sample against scanner revision a1269b6, one trial per
+case. Sizes are JSON bytes per job. Three descriptors remained in each case.
+
+| Fixture characters | Jobs | Wall ms | CPU ms | Peak RSS KiB | Request / response |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Python 5,000 | 1 | 2.88 | 2.91 | 21696 | 5157 / 429 |
+| Python 5,000 | 2 | 4.14 | 4.16 | 21824 | 5157 / 429 |
+| Python 500,000 | 1 | 132.52 | 132.62 | 49324 | 510057 / 429 |
+| Python 500,000 | 2 | 291.00 | 291.95 | 64612 | 510057 / 429 |
+| HTTP 2,000 | 1 | 5.33 | 5.35 | 21312 | 2087 / 3594 |
+| HTTP 2,000 | 2 | 1.82 | 1.88 | 21304 | 2087 / 3594 |
+| HTTP 200,000 | 1 | 1.36 | 1.39 | 22080 | 200087 / 3594 |
+| HTTP 200,000 | 2 | 2.99 | 2.98 | 22708 | 200087 / 3594 |
+
+These are generated assignments and saved response text. Input size alone
+does not cover complex parsing, worst-case findings, descriptor peaks or
+isolated scanner costs. The transport still accepts only synthetic frames.
+
+### Independent containment review pending
+
+Record reviewer identity, tested commit, native run links, exceptions and
+decision in the restricted review record. Review the service lifetime and
+reservation gap, aliasing of kernel handles, assignment before resume,
+identity and mount boundaries, and failed cleanup before retry. Verify both
+service entry points still refuse isolated scan requests. Keep dispatch
+disabled until the remaining platform evidence and independent decision exist.

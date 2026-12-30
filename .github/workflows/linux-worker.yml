@@ -40,3 +40,5 @@ jobs:
             -p RuntimeMaxSec=15 -p TimeoutStopSec=2 -p KillMode=control-group \
             /usr/bin/python3 -B -E -S -m scripts.worker_broker_v2 --verify
           test ! -e /sys/fs/cgroup/system.slice/vulnscribe-broker-v2.service
+      - name: Check cross-account admission and abrupt system service teardown
+        run: bash scripts/worker_service_check.sh
