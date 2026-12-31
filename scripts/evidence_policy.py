@@ -99,11 +99,11 @@ class Policy:
             else:
                 revision = record.revision
                 allowed = self._evaluate(record, operation)
-        except Exception:
+        except (OSError, RuntimeError, ValueError, TypeError, LookupError):
             allowed = False
         try:
             accepted = self.audit.append(Event(operation, job, revision, allowed))
-        except Exception:
+        except (OSError, RuntimeError, ValueError, TypeError, LookupError):
             return False
         return accepted is True and allowed is True
 
@@ -139,7 +139,8 @@ class Policy:
             if operation is not Operation.READ:
                 return False
             grant = authority.grant(record.job, actor)
-            if (type(grant) is not Grant or grant.record != record
+            if (type(grant) is not Grant or type(grant.record) is not Record
+                    or not _identifier(grant.reviewer) or grant.record != record
                     or grant.reviewer != actor or not _positive(grant.expires)
                     or not now < grant.expires <= record.expires):
                 return False

@@ -4,7 +4,15 @@ from unittest.mock import Mock
 from uuid import UUID
 
 from scripts.evidence_policy import (
-    Audit, Authority, Event, Grant, Operation, Policy, Provider, Record, Recovery,
+    Audit,
+    Authority,
+    Event,
+    Grant,
+    Operation,
+    Policy,
+    Provider,
+    Record,
+    Recovery,
 )
 
 OWNER, OTHER, JOB, WRONG = (UUID(int=n) for n in range(1, 5))
@@ -101,3 +109,13 @@ class EvidencePolicyTests(unittest.TestCase):
         self.assertFalse(self.policy.decide("private", Operation.READ))
         self.assertFalse(self.policy.decide(JOB, "private"))
         self.audit.append.assert_not_called()
+
+    def test_unbound_identity_and_missing_time_deny(self):
+        for actor in (None, UUID(int=0), str(OWNER), True):
+            self.auth.identity.return_value = actor
+            self.assertFalse(self.policy.decide(JOB, Operation.READ))
+        self.auth.identity.return_value = OWNER
+        for now in (None, 0, True, -1):
+            self.auth.clock.return_value = now
+            self.assertFalse(self.policy.decide(JOB, Operation.READ))
+        self.provider.approved.assert_not_called()
