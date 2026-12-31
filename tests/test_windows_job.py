@@ -139,7 +139,9 @@ class JobProcessTests(unittest.TestCase):
             kernel.CreateProcessW.assert_not_called()
             startup.return_value.__enter__.side_effect = None
             startup.return_value.__enter__.return_value = worker._Extended()
-            with patch.object(worker.subprocess, "CREATE_NO_WINDOW", 0, create=True):
-                with self.assertRaises(worker.CreationQuotaError):
-                    worker._spawn_suspended(kernel, 42, "fixture", "fixture")
+            with (
+                patch.object(worker.subprocess, "CREATE_NO_WINDOW", 0, create=True),
+                self.assertRaises(worker.CreationQuotaError),
+            ):
+                worker._spawn_suspended(kernel, 42, "fixture", "fixture")
             kernel.CreateProcessW.assert_called_once()

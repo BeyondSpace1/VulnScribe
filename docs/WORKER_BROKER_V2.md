@@ -67,7 +67,7 @@ After the holder exits, a fresh worker in the same job must commit and touch
 
 The standalone pressure fixture uses the runner account. A separate Windows
 test calls `verify_containers()` with the same two-process policy. It creates
-two distinct package identities without persistent profiles. Both processes
+two distinct identities with separate profile helpers. Both processes
 join the shared job at creation while suspended.
 Each must pass the existing token, package SID, capability and job checks.
 Neither resumes before the broker sees distinct SIDs and rechecks limits.

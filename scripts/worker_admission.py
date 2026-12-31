@@ -4,7 +4,7 @@ import ctypes as ct
 import errno
 import socket
 import sys
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 from vulnscribe.security.worker_probe import PilotError
 
@@ -18,11 +18,11 @@ def _installation_slot():
     """Also serialize private namespaces sharing the same installed file."""
     import fcntl
 
-    try:
-        lease = open(__file__, "rb")
-    except OSError:
-        raise PilotError("Installation reservation unavailable") from None
-    with lease:
+    with ExitStack() as stack:
+        try:
+            lease = stack.enter_context(open(__file__, "rb"))
+        except OSError:
+            raise PilotError("Installation reservation unavailable") from None
         try:
             fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

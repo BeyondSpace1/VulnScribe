@@ -136,8 +136,11 @@ or successful execution under the restricted token.
 
 ## AppContainer identity and access fixtures
 
-The Windows test derives a fresh package SID without creating a persistent
-AppContainer profile. It requests no capabilities and checks the suspended child's actual
+A separate Windows helper owns each randomly named profile. The controller
+receives only its SID. Closing the private pipe or losing the controller
+triggers deletion. Normal completion requires a successful helper exit.
+Simultaneous loss of the helper and controller can still leave profile data.
+The fixture checks the child identity before resume. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
 MSVC test program. Only after job and token checks may that program run.

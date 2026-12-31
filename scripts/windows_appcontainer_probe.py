@@ -1,13 +1,14 @@
 """Synthetic Windows AppContainer identity test. Only the fixed denial fixture may run."""
 
 import ctypes as ct
+import multiprocessing
 import os
 import secrets
 import socket
 import subprocess
 import tempfile
 import time
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 from scripts.worker_admission import pilot_slot
@@ -56,6 +57,69 @@ def _verify_identity(api, token, expected):
         raise PilotError("Unexpected capabilities")
 
 
+def _serve_profile(channel):
+    """Only this helper owns the generated name. Disconnect means cleanup."""
+    userenv = ct.WinDLL("userenv.dll")
+    api = ct.WinDLL("advapi32.dll")
+    create = userenv.CreateAppContainerProfile
+    create.argtypes = [ct.c_wchar_p, ct.c_wchar_p, ct.c_wchar_p, _H, _D, _P(_H)]
+    remove = userenv.DeleteAppContainerProfile
+    remove.argtypes = [ct.c_wchar_p]
+    api.FreeSid.argtypes = [_H]
+    api.FreeSid.restype = _H
+    api.GetLengthSid.argtypes = [_H]
+    name = "VulnScribe.Probe." + secrets.token_hex(12)
+    sid = _H()
+    with channel:
+        if create(name, name, name, None, 0, ct.byref(sid)) != 0:
+            raise PilotError("Temporary profile creation failed")
+        try:
+            length = api.GetLengthSid(sid) if sid.value else 0
+            if not 8 <= length <= 68:
+                raise PilotError("Invalid profile identity")
+            channel.send_bytes(ct.string_at(sid, length))
+            try:
+                channel.recv_bytes(1)
+            except EOFError:
+                pass
+        finally:
+            if sid.value:
+                api.FreeSid(sid)
+            # Job teardown after abrupt controller death may still be in flight.
+            for _ in range(30):
+                if remove(name) == 0:
+                    break
+                time.sleep(0.1)
+            else:
+                raise PilotError("Temporary profile cleanup failed")
+
+
+@contextmanager
+def _profile():
+    ctx = multiprocessing.get_context("spawn")
+    parent, child = ctx.Pipe()
+    with parent, child:
+        guard = ctx.Process(target=_serve_profile, args=(child,))
+        guard.start()
+        child.close()
+        try:
+            if not parent.poll(15):
+                raise PilotError("Profile helper unavailable")
+            identity = parent.recv_bytes(68)
+            if not 8 <= len(identity) <= 68:
+                raise PilotError("Missing profile identity")
+            yield identity
+        finally:
+            parent.close()
+            guard.join(10)
+            if guard.exitcode is None:
+                raise PilotError("Profile cleanup timed out")
+            status = guard.exitcode
+            guard.close()
+            if status != 0:
+                raise PilotError("Profile cleanup unconfirmed")
+
+
 def probe_appcontainer(*, exercise=False, network=False):
     with pilot_slot():
         _run_container(exercise=exercise, network=network)
@@ -70,15 +134,10 @@ def _run_container(*, exercise, network, pair=None, peers=None):
     import _winapi
 
     api = ct.WinDLL("advapi32.dll", use_last_error=True)
-    userenv = ct.WinDLL("userenv.dll")
     _bind(api, kernel)
-    # The synthetic fixture needs an identity, no persistent profile storage.
-    derive = userenv.DeriveAppContainerSidFromAppContainerName
-    derive.argtypes = [ct.c_wchar_p, _P(_H)]
-    derive.restype = ct.c_int32
-    api.FreeSid.argtypes = [_H]
-    api.FreeSid.restype = _H
+    api.IsValidSid.argtypes = [_H]
     api.GetLengthSid.argtypes = [_H]
+
     def close(handle):
         _require(kernel.CloseHandle(handle))
 
@@ -91,18 +150,11 @@ def _run_container(*, exercise, network, pair=None, peers=None):
             source, 0x0005, 0, None, 0, None, 0, None, ct.byref(filtered)
         ))
         stack.callback(close, filtered)
-        sid = _H()
-        name = "VulnScribe.Probe." + secrets.token_hex(12)
-        result = derive(name, ct.byref(sid))
-        if result != 0:
-            raise PilotError(f"AppContainer SID derivation failed: {result:#x}")
-        if not sid.value:
-            raise PilotError("Missing AppContainer SID")
-        stack.callback(api.FreeSid, sid)
-        length = api.GetLengthSid(sid)
-        if not 8 <= length <= 68:
-            raise PilotError("Invalid derived SID")
-        expected = ct.string_at(sid, length)
+        expected = stack.enter_context(_profile())
+        sid_buffer = ct.create_string_buffer(expected, 68)
+        sid = _H(ct.addressof(sid_buffer))
+        if not api.IsValidSid(sid) or api.GetLengthSid(sid) != len(expected):
+            raise PilotError("Invalid profile identity")
         security = _Security(sid.value, None, 0, 0)
         info = _Process()
         system = _directory(kernel.GetSystemDirectoryW)
