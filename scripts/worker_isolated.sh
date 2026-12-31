@@ -21,7 +21,8 @@ test "$(wc -l < "$work/wheels.txt")" = 5
     --only-binary=:all: -r "$work/wheels.txt"
 run=(sudo -n /usr/bin/systemd-run --collect --working-directory=/opt/vulnscribe
     -p DynamicUser=yes -p PrivateNetwork=yes -p PrivateTmp=yes -p ProtectSystem=strict
-    -p ProtectHome=yes -p NoNewPrivileges=yes -p PrivateDevices=yes -p CapabilityBoundingSet=
+    -p ProtectHome=yes -p NoNewPrivileges=yes -p PrivateDevices=yes
+    -p "CapabilityBoundingSet=CAP_SETGID CAP_SETPCAP" -p "AmbientCapabilities=CAP_SETGID CAP_SETPCAP"
     -p RestrictAddressFamilies=AF_UNIX -p RestrictSUIDSGID=yes -p LockPersonality=yes
     -p "BindReadOnlyPaths=$lock:/run/vulnscribe-pilot.lock"
     -p InaccessiblePaths=/opt/vulnscribe/hidden
@@ -29,7 +30,9 @@ run=(sudo -n /usr/bin/systemd-run --collect --working-directory=/opt/vulnscribe
     -p RuntimeMaxSec=30 -p TimeoutStopSec=2 -p KillMode=control-group)
 first=(-p "BindReadOnlyPaths=$work/first:/opt/vulnscribe")
 second=(-p "BindReadOnlyPaths=$work/second:/opt/vulnscribe")
-py=(/usr/bin/python3 -B -E -S)
+# Only the system privilege dropper receives capabilities. Python must have none.
+py=(/usr/bin/setpriv --clear-groups --bounding-set=-all --inh-caps=-all --ambient-caps=-all
+    /usr/bin/python3 -B -E -S)
 unit="vulnscribe-hold-${work##*.}.service"
 leaf="/sys/fs/cgroup/system.slice/$unit"
 "${run[@]}" "${second[@]}" --unit="$unit" "${py[@]}" -c '

@@ -3,7 +3,7 @@
 import multiprocessing
 import sys
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 
 def _controller(channel):
@@ -75,3 +75,15 @@ class ProfileTimeoutTests(unittest.TestCase):
         guard.terminate.assert_called_once_with()
         self.assertEqual(guard.join.call_args_list, [call(10), call(5)])
         guard.close.assert_called_once_with()
+
+    def test_failed_watcher_start_retries_cleanup_without_admission(self):
+        from scripts import windows_appcontainer_probe as pilot
+
+        watcher = Mock(exitcode=1)
+        with (
+            patch.object(pilot, "_delete_profile") as delete,
+            self.assertRaises(pilot.PilotError),
+        ):
+            pilot._finish_profile(watcher, fallback="fixture")
+        watcher.close.assert_called_once_with()
+        delete.assert_called_once_with("fixture", retry=True)

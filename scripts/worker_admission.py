@@ -97,6 +97,9 @@ def host_slot():
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
                     or info.st_mode & 0o222 or info.st_nlink != 1):
                 raise PilotError("Untrusted host reservation")
+        except OSError:
+            raise PilotError("Host reservation open failed") from None
+        try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise PilotBusy("Host slot occupied") from None

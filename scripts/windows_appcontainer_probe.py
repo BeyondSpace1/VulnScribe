@@ -57,11 +57,12 @@ def _verify_identity(api, token, expected):
         raise PilotError("Unexpected capabilities")
 
 
-def _delete_profile(name):
+def _delete_profile(name, *, retry=False):
     remove = ct.WinDLL("userenv.dll").DeleteAppContainerProfile
     remove.argtypes = [ct.c_wchar_p]
     for _ in range(50):
-        if remove(name) == 0:
+        result = remove(name)
+        if result == 0 or (retry and result in (-2147024894, -2147024893)):
             return
         time.sleep(0.1)
     raise PilotError("Temporary profile cleanup failed")
@@ -118,7 +119,7 @@ def _serve_profile(channel):
             if watcher is None:
                 _delete_profile(name)
             else:
-                _finish_profile(watcher)
+                _finish_profile(watcher, fallback=name)
 
 
 @contextmanager
@@ -148,7 +149,7 @@ def _profile():
         yield identity
 
 
-def _finish_profile(guard):
+def _finish_profile(guard, *, fallback=None):
     guard.join(10)
     if guard.exitcode is None:
         guard.terminate()
@@ -156,10 +157,14 @@ def _finish_profile(guard):
         if guard.exitcode is None:
             raise PilotError("Profile helper termination unconfirmed")
         guard.close()
+        if fallback is not None:
+            _delete_profile(fallback, retry=True)
         raise PilotError("Profile cleanup timed out")
     status = guard.exitcode
     guard.close()
     if status != 0:
+        if fallback is not None:
+            _delete_profile(fallback, retry=True)
         raise PilotError("Profile cleanup unconfirmed")
 
 

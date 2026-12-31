@@ -26,9 +26,9 @@ class HostTests(unittest.TestCase):
             close.assert_called_once_with(77)
             lock.assert_not_called()
 
-    def test_missing_host_lock_is_not_contention(self):
+    def test_blocked_open_is_not_contention(self):
         with (
-            patch("os.open", side_effect=FileNotFoundError),
+            patch("os.open", side_effect=BlockingIOError),
             self.assertRaises(PilotError) as error,
             host_slot(),
         ):
