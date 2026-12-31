@@ -12,10 +12,10 @@ from pathlib import Path
 
 from scripts.worker_admission import pilot_slot
 from vulnscribe.security.windows_job import (
-    _assign,
     _job,
     _kernel,
     _read_limits,
+    _verify_member,
     _verify_memory_peak,
 )
 from vulnscribe.security.windows_restricted import (
@@ -27,14 +27,10 @@ from vulnscribe.security.windows_restricted import (
     _directory,
     _Process,
     _require,
-    _Startup,
+    _startup,
 )
 from vulnscribe.security.windows_token import _flag
 from vulnscribe.security.worker_probe import PilotError
-
-
-class _Extended(ct.Structure):
-    _fields_ = [("startup", _Startup), ("attributes", _H)]
 
 
 class _Security(ct.Structure):
@@ -87,17 +83,6 @@ def _run_container(*, exercise, network, pair=None, peers=None):
     api.FreeSid.argtypes = [_H]
     api.FreeSid.restype = _H
     api.GetLengthSid.argtypes = [_H]
-    init = kernel.InitializeProcThreadAttributeList
-    init.argtypes = [_H, _D, _D, _P(ct.c_size_t)]
-    kernel.DeleteProcThreadAttributeList.argtypes = [_H]
-    kernel.DeleteProcThreadAttributeList.restype = None
-    update = kernel.UpdateProcThreadAttribute
-    update.argtypes = [_H, _D, ct.c_size_t, _H, ct.c_size_t, _H, _H]
-    api.CreateProcessAsUserW.argtypes = [
-        _H,
-        ct.c_wchar_p, ct.c_wchar_p, _H, _H, ct.c_int, _D, _H, ct.c_wchar_p,
-        _P(_Extended), _P(_Process),
-    ]
     def close(handle):
         _require(kernel.CloseHandle(handle))
 
@@ -123,16 +108,7 @@ def _run_container(*, exercise, network, pair=None, peers=None):
         if not 8 <= length <= 68:
             raise PilotError("Invalid derived SID")
         expected = ct.string_at(sid, length)
-        size = ct.c_size_t()
-        init(None, 1, 0, ct.byref(size))
-        if not 0 < size.value <= 65536:
-            raise PilotError("Invalid attribute size")
-        attrs = ct.create_string_buffer(size.value)
-        _require(init(attrs, 1, 0, ct.byref(size)))
-        stack.callback(kernel.DeleteProcThreadAttributeList, attrs)
         security = _Security(sid.value, None, 0, 0)
-        _require(update(attrs, 0, 0x20009, ct.byref(security), ct.sizeof(security), None, None))
-        startup = _Extended(_Startup(ct.sizeof(_Extended)), ct.addressof(attrs))
         info = _Process()
         system = _directory(kernel.GetSystemDirectoryW)
         executable = os.path.join(system, "whoami.exe")
@@ -211,7 +187,7 @@ def _run_container(*, exercise, network, pair=None, peers=None):
         entries = [f"{key}={paths[key]}" for key in sorted(paths, key=str.casefold)]
         env = ct.create_unicode_buffer("\0".join(entries) + "\0")
         scope = _job(kernel) if pair is None else nullcontext(pair.job)
-        with scope as job:
+        with scope as job, _startup(kernel, job, security) as startup:
             _require(api.CreateProcessAsUserW(
                 filtered,
                 executable, cmd, None, None, False, 0x00080404 | (0 if exercise else subprocess.CREATE_NO_WINDOW),
@@ -224,7 +200,7 @@ def _run_container(*, exercise, network, pair=None, peers=None):
                     _cleanup(_winapi, info.process)
 
             stack.callback(confirm_exit)
-            _assign(kernel, job, info.process)
+            _verify_member(kernel, job, info.process)
             token = _H()
             _require(api.OpenProcessToken(info.process, 8, ct.byref(token)))
             stack.callback(close, token)

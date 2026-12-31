@@ -14,7 +14,7 @@ from threading import Barrier, BrokenBarrierError, Lock
 from scripts.windows_appcontainer_probe import _run_container
 from scripts.worker_admission import pilot_slot
 from vulnscribe.security import windows_job as jobs
-from vulnscribe.security.windows_restricted import _cleanup
+from vulnscribe.security.windows_restricted import _cleanup, _spawn_suspended
 from vulnscribe.security.worker_probe import PilotError
 
 _PROCESS_MEMORY = 0x0100
@@ -116,19 +116,17 @@ def _exercise(api, executable):
                 raise PilotError("Control event collision")
             return obj, name
 
-        def spawn(*names):
-            process, thread, _, _ = win.CreateProcess(
-                executable, subprocess.list2cmdline([executable, *names]), None, None,
-                False, 4 | subprocess.CREATE_NO_WINDOW, {"SystemRoot": os.environ["SystemRoot"]},
-                os.path.dirname(executable), subprocess.STARTUPINFO(),
+        def spawn(*names, target=job):
+            process, thread = _spawn_suspended(
+                api, target, executable, subprocess.list2cmdline([executable, *names])
             )
             stack.callback(win.CloseHandle, process)
             stack.callback(win.CloseHandle, thread)
             stack.callback(_cleanup, win, process)
+            jobs._verify_member(api, target, process)
             return process, thread
 
         def start(child):
-            jobs._assign(api, job, child[0])
             if api.ResumeThread(child[1]) != 1:
                 raise PilotError("Worker resume failed")
 
@@ -141,17 +139,16 @@ def _exercise(api, executable):
 
         # Use a separate job so the observer cannot keep it alive. The
         # suspended controller is outside this job and runs no fixture code.
-        controller = spawn()[0]
+        controller = spawn(target=stack.enter_context(jobs._job(api)))[0]
         armed, armed_name = event()
         _, blocked_name = event()
-        blocked = spawn(armed_name, blocked_name)
         with ExitStack() as owner:
             transient = api.CreateJobObjectW(None, None)
             if not transient:
                 raise PilotError("Controller job creation failed")
             owner.callback(_close_job, api, transient)
             _configure(api, transient)
-            jobs._assign(api, transient, blocked[0])
+            blocked = spawn(armed_name, blocked_name, target=transient)
             win.DuplicateHandle(
                 win.GetCurrentProcess(), transient, controller, 0, False, win.DUPLICATE_SAME_ACCESS,
             )
@@ -167,14 +164,13 @@ def _exercise(api, executable):
         if win.WaitForSingleObject(ready, 4000) != 0:
             raise PilotError("First allocation unconfirmed")
         contender = spawn()
-        jobs._assign(api, job, contender[0])
-        excess = spawn()
-        if api.AssignProcessToJobObject(job, excess[0]):
+        try:
+            spawn()
+        except OSError as exc:
+            if exc.winerror != 1816:  # ERROR_NOT_ENOUGH_QUOTA
+                raise PilotError("Unexpected third creation failure") from exc
+        else:
             raise PilotError("Third process admitted")
-        error = ct.get_last_error()
-        _cleanup(win, excess[0])
-        if error != 1816:  # ERROR_NOT_ENOUGH_QUOTA
-            raise PilotError(f"Unexpected third assignment error {error}")
         if api.ResumeThread(contender[1]) != 1:
             raise PilotError("Second worker resume failed")
         expect(contender, 41)

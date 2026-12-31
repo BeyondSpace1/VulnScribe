@@ -1,7 +1,6 @@
 """Windows x64 Job Object configuration and synthetic process probes."""
 
 import ctypes as ct
-import os
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -106,9 +105,13 @@ def probe():
 
 
 def _assign(api, job, process):
-    member = ct.c_int()
     if not api.AssignProcessToJobObject(job, process):
         raise PilotError("Job assignment failed")
+    _verify_member(api, job, process)
+
+
+def _verify_member(api, job, process):
+    member = ct.c_int()
     if not api.IsProcessInJob(process, job, ct.byref(member)) or not member.value:
         raise PilotError("Job membership unverified")
 
@@ -127,13 +130,10 @@ def probe_process(*, resume):
     process = thread = None
     try:
         with _job(api) as job:
-            process, thread, _, _ = _winapi.CreateProcess(
-                sys.executable, command, None, None, False,
-                0x00000004 | subprocess.CREATE_NO_WINDOW,
-                {"SystemRoot": os.environ["SystemRoot"]},
-                os.path.dirname(sys.executable), subprocess.STARTUPINFO(),
-            )
-            _assign(api, job, process)
+            from vulnscribe.security.windows_restricted import _spawn_suspended
+
+            process, thread = _spawn_suspended(api, job, sys.executable, command)
+            _verify_member(api, job, process)
             if resume:
                 if api.ResumeThread(thread) != 1:
                     raise PilotError("Unexpected thread suspension state")

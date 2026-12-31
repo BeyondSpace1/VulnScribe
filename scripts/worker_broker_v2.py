@@ -83,10 +83,14 @@ def main():
                 from scripts.worker_pressure_v2 import verify_pressure
 
                 leaf = _inspect()
-                verify_peers()
-                _confirm_idle(leaf)
-                verify_pressure(leaf)
-                _confirm_idle(leaf)
+                try:
+                    verify_peers()
+                finally:
+                    _confirm_idle(leaf)
+                try:
+                    verify_pressure(leaf)
+                finally:
+                    _confirm_idle(leaf)
             completed = _batch()
         print(f"Broker v2 verified {completed} synthetic replies and cleanup")
         return

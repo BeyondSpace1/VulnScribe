@@ -125,3 +125,25 @@ class BrokerTests(unittest.TestCase):
                 with self.assertRaisesRegex(broker.PilotError, "kernel task rejection"):
                     pressure._check_capacity(leaf, children)
                 pressure._check_capacity(leaf, children)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux service")
+    def test_each_failed_exercise_checks_idle_before_release(self):
+        for index in (1, 2):
+            for error in (RuntimeError, KeyboardInterrupt):
+                with (
+                    self.subTest(index=index, error=error),
+                    patch.object(broker.os, "geteuid", return_value=1000),
+                    patch.object(sys, "argv", ["pilot", "--verify"]),
+                    patch.object(broker, "pilot_slot") as slot,
+                    patch.object(broker, "_inspect", return_value=Path("fixture")),
+                    patch.object(broker, "_confirm_idle") as idle,
+                    patch.object(broker, "_batch") as batch,
+                    patch("scripts.worker_peers_v2.verify_peers") as peers,
+                    patch("scripts.worker_pressure_v2.verify_pressure") as pressure,
+                ):
+                    idle.side_effect = lambda _: slot.return_value.__exit__.assert_not_called()
+                    (peers if index == 1 else pressure).side_effect = error
+                    with self.assertRaises(error):
+                        broker.main()
+                    self.assertEqual(idle.call_count, index)
+                    batch.assert_not_called()

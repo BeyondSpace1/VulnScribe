@@ -3,9 +3,9 @@
 import ctypes as ct
 import os
 import subprocess
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 
-from vulnscribe.security.windows_job import _assign, _job, _kernel
+from vulnscribe.security.windows_job import _job, _kernel, _verify_member
 from vulnscribe.security.worker_probe import PilotError
 
 _H = ct.c_void_p
@@ -28,6 +28,56 @@ class _Startup(ct.Structure):
         ("reserved_size", ct.c_uint16), ("reserved_data", _H),
         ("stdin", _H), ("stdout", _H), ("stderr", _H),
     ]
+
+
+class _Extended(ct.Structure):
+    _fields_ = [("startup", _Startup), ("attributes", _H)]
+
+
+@contextmanager
+def _startup(kernel, job, security=None):
+    """Keep both attribute buffers alive until the creation call returns."""
+    init = kernel.InitializeProcThreadAttributeList
+    init.argtypes = [_H, _D, _D, _P(ct.c_size_t)]
+    delete = kernel.DeleteProcThreadAttributeList
+    delete.argtypes = [_H]
+    delete.restype = None
+    update = kernel.UpdateProcThreadAttribute
+    update.argtypes = [_H, _D, ct.c_size_t, _H, ct.c_size_t, _H, _H]
+    count = 1 if security is None else 2
+    size = ct.c_size_t()
+    init(None, count, 0, ct.byref(size))
+    if not 0 < size.value <= 65536:
+        raise PilotError("Invalid attribute size")
+    attrs = ct.create_string_buffer(size.value)
+    _require(init(attrs, count, 0, ct.byref(size)))
+    try:
+        handles = (_H * 1)(job)
+        # PROC_THREAD_ATTRIBUTE_JOB_LIST, mandatory even for suspended probes.
+        _require(update(attrs, 0, 0x2000D, handles, ct.sizeof(handles), None, None))
+        if security is not None:
+            _require(update(attrs, 0, 0x20009, ct.byref(security), ct.sizeof(security), None, None))
+        yield _Extended(_Startup(ct.sizeof(_Extended)), ct.addressof(attrs))
+    finally:
+        delete(attrs)
+
+
+def _spawn_suspended(kernel, job, executable, command):
+    create = kernel.CreateProcessW
+    create.argtypes = [
+        ct.c_wchar_p, ct.c_wchar_p, _H, _H, ct.c_int, _D, _H, ct.c_wchar_p,
+        _P(_Extended), _P(_Process),
+    ]
+    info = _Process()
+    env = ct.create_unicode_buffer("SystemRoot=" + os.environ["SystemRoot"] + chr(0))
+    with _startup(kernel, job) as startup:
+        if not create(
+            executable, ct.create_unicode_buffer(command), None, None, False,
+            0x00080404 | subprocess.CREATE_NO_WINDOW, env, os.path.dirname(executable),
+            ct.byref(startup), ct.byref(info),
+        ):
+            raise ct.WinError(ct.get_last_error())
+    return info.process, info.thread
 
 
 def _check_privileges(raw, size, allowed):
@@ -90,7 +140,7 @@ def _bind(api, kernel):
     ]
     api.CreateProcessAsUserW.argtypes = [
         _H, ct.c_wchar_p, ct.c_wchar_p, _H, _H, ct.c_int, _D, _H,
-        ct.c_wchar_p, _P(_Startup), _P(_Process),
+        ct.c_wchar_p, _P(_Extended), _P(_Process),
     ]
     api.IsTokenRestricted.argtypes = [_H]
     api.GetTokenInformation.argtypes = [_H, ct.c_int, _H, _D, _P(_D)]
@@ -131,23 +181,22 @@ def probe_restricted_child():
         ))
         stack.callback(close, limited)
         info = _Process()
-        startup = _Startup(ct.sizeof(_Startup))
         system = _directory(kernel.GetSystemDirectoryW)
         root = _directory(kernel.GetSystemWindowsDirectoryW)
         executable = os.path.join(system, "whoami.exe")
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline([executable]))
         env = ct.create_unicode_buffer("SystemRoot=" + root + "\0")
-        with _job(kernel) as job:
+        with _job(kernel) as job, _startup(kernel, job) as startup:
             _require(api.CreateProcessAsUserW(
                 limited, executable, cmd, None, None, False,
-                0x00000004 | 0x00000400 | subprocess.CREATE_NO_WINDOW,
+                0x00080404 | subprocess.CREATE_NO_WINDOW,
                 env, system, ct.byref(startup), ct.byref(info),
             ))
             stack.callback(close, info.process)
             stack.callback(close, info.thread)
 
             stack.callback(_cleanup, _winapi, info.process)
-            _assign(kernel, job, info.process)
+            _verify_member(kernel, job, info.process)
             actual = token(info.process, 8)
             if not api.IsTokenRestricted(actual):
                 raise PilotError("Child lacks restricting SIDs")

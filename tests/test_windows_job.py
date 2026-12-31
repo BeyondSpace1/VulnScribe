@@ -103,3 +103,22 @@ class JobProcessTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows only")
     def test_close_terminates_suspended_process(self):
         job.probe_process(resume=False)
+
+    def test_creation_attributes_keep_job_and_optional_identity(self):
+        from vulnscribe.security.windows_restricted import _startup
+
+        def initialize(buffer, count, flags, size):
+            ct.cast(size, ct.POINTER(ct.c_size_t)).contents.value = 512
+            return buffer is not None
+
+        self.api = Mock()
+        self.api.InitializeProcThreadAttributeList.side_effect = initialize
+        for security in (None, ct.c_uint32(7)):
+            self.api.reset_mock()
+            with _startup(self.api, 42, security):
+                calls = self.api.UpdateProcThreadAttribute.call_args_list
+                expected = [0x2000D] if security is None else [0x2000D, 0x20009]
+                self.assertEqual([call.args[2] for call in calls], expected)
+                self.assertEqual(calls[0].args[3][0], 42)
+                self.api.DeleteProcThreadAttributeList.assert_not_called()
+            self.api.DeleteProcThreadAttributeList.assert_called_once()
