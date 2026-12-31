@@ -62,6 +62,10 @@ def _startup(kernel, job, security=None):
         delete(attrs)
 
 
+class CreationQuotaError(PilotError):
+    """CreateProcessW itself reported ERROR_NOT_ENOUGH_QUOTA."""
+
+
 def _spawn_suspended(kernel, job, executable, command):
     create = kernel.CreateProcessW
     create.argtypes = [
@@ -76,7 +80,10 @@ def _spawn_suspended(kernel, job, executable, command):
             0x00080404 | subprocess.CREATE_NO_WINDOW, env, os.path.dirname(executable),
             ct.byref(startup), ct.byref(info),
         ):
-            raise ct.WinError(ct.get_last_error())
+            error = ct.get_last_error()
+            if error == 1816:
+                raise CreationQuotaError("Process creation quota exceeded")
+            raise ct.WinError(error)
     return info.process, info.thread
 
 

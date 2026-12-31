@@ -14,7 +14,7 @@ from threading import Barrier, BrokenBarrierError, Lock
 from scripts.windows_appcontainer_probe import _run_container
 from scripts.worker_admission import pilot_slot
 from vulnscribe.security import windows_job as jobs
-from vulnscribe.security.windows_restricted import _cleanup, _spawn_suspended
+from vulnscribe.security.windows_restricted import CreationQuotaError, _cleanup, _spawn_suspended
 from vulnscribe.security.worker_probe import PilotError
 
 _PROCESS_MEMORY = 0x0100
@@ -166,9 +166,8 @@ def _exercise(api, executable):
         contender = spawn()
         try:
             spawn()
-        except OSError as exc:
-            if exc.winerror != 1816:  # ERROR_NOT_ENOUGH_QUOTA
-                raise PilotError("Unexpected third creation failure") from exc
+        except CreationQuotaError:
+            pass
         else:
             raise PilotError("Third process admitted")
         if api.ResumeThread(contender[1]) != 1:

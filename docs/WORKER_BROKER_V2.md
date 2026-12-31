@@ -59,15 +59,16 @@ two seconds of user CPU time per process and termination on last handle close.
 These small test budgets exercise rejection without exhausting host memory.
 The broker and compiler are outside the job.
 
-One worker holds 32 MiB while a second is assigned suspended. A third
-suspended process must fail assignment and terminate without resuming.
+One worker holds 32 MiB while a second is assigned suspended. The third
+creation must fail with a quota error at CreateProcessW.
 The second worker's 32 MiB commit must fail and leave its region reserved.
 After the holder exits, a fresh worker in the same job must commit and touch
 32 MiB successfully. The broker reads limits before and after the exercise.
 
 The standalone pressure fixture uses the runner account. A separate Windows
 test calls `verify_containers()` with the same two-process policy. It creates
-two temporary profiles and assigns both suspended processes to one new job.
+two distinct package identities without persistent profiles. Both processes
+join the shared job at creation while suspended.
 Each must pass the existing token, package SID, capability and job checks.
 Neither resumes before the broker sees distinct SIDs and rechecks limits.
 Each then performs the fixed memory, file and loopback denial checks against

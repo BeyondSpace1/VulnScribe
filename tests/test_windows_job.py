@@ -1,7 +1,7 @@
 import ctypes as ct
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from vulnscribe.security import windows_job as job
 
@@ -122,3 +122,24 @@ class JobProcessTests(unittest.TestCase):
                 self.assertEqual(calls[0].args[3][0], 42)
                 self.api.DeleteProcThreadAttributeList.assert_not_called()
             self.api.DeleteProcThreadAttributeList.assert_called_once()
+
+    def test_quota_only_classified_at_creation(self):
+        from vulnscribe.security import windows_restricted as worker
+
+        kernel = Mock()
+        kernel.CreateProcessW.return_value = False
+        with (
+            patch.dict(worker.os.environ, {"SystemRoot": "fixture"}),
+            patch.object(worker, "_startup") as startup,
+            patch.object(ct, "get_last_error", return_value=1816, create=True),
+        ):
+            startup.return_value.__enter__.side_effect = OSError(1816, "setup")
+            with self.assertRaises(OSError):
+                worker._spawn_suspended(kernel, 42, "fixture", "fixture")
+            kernel.CreateProcessW.assert_not_called()
+            startup.return_value.__enter__.side_effect = None
+            startup.return_value.__enter__.return_value = worker._Extended()
+            with patch.object(worker.subprocess, "CREATE_NO_WINDOW", 0, create=True):
+                with self.assertRaises(worker.CreationQuotaError):
+                    worker._spawn_suspended(kernel, 42, "fixture", "fixture")
+            kernel.CreateProcessW.assert_called_once()

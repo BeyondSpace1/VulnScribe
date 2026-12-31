@@ -136,8 +136,8 @@ or successful execution under the restricted token.
 
 ## AppContainer identity and access fixtures
 
-The Windows test creates a uniquely named temporary profile and requires its
-deletion on exit. It requests no capabilities and checks the suspended child's actual
+The Windows test derives a fresh package SID without creating a persistent
+AppContainer profile. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
 MSVC test program. Only after job and token checks may that program run.
@@ -321,7 +321,8 @@ representative artifact loads on each platform, and obtain independent review.
 
 The Linux cgroup exercise holds a non-listening abstract Unix socket during
 the exercise. The same address is reserved across UIDs in one network
-namespace. The Windows controller holds a global named mutex handle across
+namespace. A second nonblocking file lock serializes callers sharing the installed
+admission module inode across private network namespaces. The Windows controller holds a global named mutex handle across
 AppContainer creation, execution and cleanup. An existing name or a failed
 reservation stops admission. No worker input travels through either object.
 Both pilots use one slot, a conservative synthetic limit.
@@ -337,7 +338,7 @@ aggregate kernel limits, cross-account tests and verified cleanup after failure.
 ### Linux broker batch failures
 
 After initial admission, the synthetic batch rechecks task count, membership
-and budgets after executor shutdown, including when a job raises or the
+and budgets after executor shutdown and after each peer and pressure exercise, including when a job raises or the
 controller unwinds on interruption. A failed check takes precedence over
 the job error. Passing this check never converts a failed batch into success.
 Abrupt controller death can bypass Python cleanup. Service teardown still
@@ -345,7 +346,7 @@ requires separate verification.
 
 ### Linux transport controller death
 
-Both the ping transport and pressure fixture supply the controller PID.
+The peer, ping and pressure fixtures supply the controller PID.
 Before reading input, the child requests SIGKILL on death of its creating
 thread via PR_SET_PDEATHSIG, then checks its parent PID to catch reparenting
 during startup. Registration failure or a mismatch aborts the child.
@@ -363,18 +364,24 @@ job to a suspended fixture acting as controller. The observer retains process
 handles, waits for the assigned holder to signal readiness, and terminates
 only the controller. It checks both exits before the holder's eight-second
 timeout, rejects fixture errors and then runs the aggregate recovery exercise.
-This tests kernel job lifetime after assignment. It leaves the creation-to-
-assignment gap, AppContainer profile cleanup and service-wide restart open.
+The fixed probes request job membership through PROC_THREAD_ATTRIBUTE_JOB_LIST
+during suspended creation. They check actual membership before resume and
+never retry without the attribute. Only a quota error from CreateProcessW
+counts as the expected third-process rejection. The observer does not
+demonstrate Windows service restart or cleanup of temporary fixture files
+after host failure.
 
 ### Linux service and account check
 
 The disposable Ubuntu workflow runs scripts/worker_service_check.sh. A runner
 service reserves admission and creates a separate-session sleeper. A second
 service as nobody joins that private network namespace and must report
-PilotBusy. Only the first main process receives SIGKILL from the observer.
+PilotBusy. Repeat in an independent private network using the same installation.
+Only the first main process receives SIGKILL from the observer.
 Require removal of its two-task cgroup and successful reuse of the unit
 name by nobody. Recovery uses a fresh namespace. This check covers cooperative
-admission across two UIDs, not a machine-wide quota or cross-namespace denial.
+admission across two UIDs sharing the installed file. Separate installations
+or replacement inodes do not establish a machine-wide quota.
 
 ### In-process workload baseline
 

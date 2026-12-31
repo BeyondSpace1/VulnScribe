@@ -14,6 +14,7 @@ def _child():
     # Isolated interpreter, fixed trusted module and no caller-selected path.
     module = Path(__file__).resolve().parents[1] / "vulnscribe/security/worker_probe.py"
     controls = runpy.run_path(str(module))
+    controls["_bind_parent"](int(sys.argv[3]))
     own = int(sys.argv[1])
     index = int(sys.argv[2])
     if own < 3 or index not in (0, 1):
@@ -77,7 +78,8 @@ def verify_peers():
             files.append(fd)
         for index, fd in enumerate(files):
             child = stack.enter_context(subprocess.Popen(
-                [sys.executable, "-I", "-S", str(Path(__file__).resolve()), str(fd), str(index)],
+                [sys.executable, "-I", "-S", str(Path(__file__).resolve()),
+                 str(fd), str(index), str(os.getpid())],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 pass_fds=(fd,), close_fds=True, bufsize=0, env={}, cwd="/", start_new_session=True,
             ))
@@ -103,6 +105,7 @@ def verify_peers():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.platform != "linux":
+    if len(sys.argv) != 4 or sys.platform != "linux":
         raise SystemExit("Run through the Linux broker v2 verification service")
     raise SystemExit(_child())
+

@@ -72,14 +72,10 @@ def _run_container(*, exercise, network, pair=None, peers=None):
     api = ct.WinDLL("advapi32.dll", use_last_error=True)
     userenv = ct.WinDLL("userenv.dll")
     _bind(api, kernel)
-    create = userenv.CreateAppContainerProfile
-    create.argtypes = [ct.c_wchar_p, ct.c_wchar_p, ct.c_wchar_p, _H, _D, _P(_H)]
-    remove = userenv.DeleteAppContainerProfile
-    remove.argtypes = [ct.c_wchar_p]
-
-    def cleanup_profile(name):
-        if remove(name) != 0:
-            raise PilotError("Temporary profile cleanup failed")
+    # The synthetic fixture needs an identity, no persistent profile storage.
+    derive = userenv.DeriveAppContainerSidFromAppContainerName
+    derive.argtypes = [ct.c_wchar_p, _P(_H)]
+    derive.restype = ct.c_int32
     api.FreeSid.argtypes = [_H]
     api.FreeSid.restype = _H
     api.GetLengthSid.argtypes = [_H]
@@ -97,12 +93,11 @@ def _run_container(*, exercise, network, pair=None, peers=None):
         stack.callback(close, filtered)
         sid = _H()
         name = "VulnScribe.Probe." + secrets.token_hex(12)
-        result = create(name, name, name, None, 0, ct.byref(sid))
+        result = derive(name, ct.byref(sid))
         if result != 0:
-            raise PilotError(f"Profile creation failed: {result:#x}")
-        stack.callback(cleanup_profile, name)
+            raise PilotError(f"AppContainer SID derivation failed: {result:#x}")
         if not sid.value:
-            raise PilotError("Missing profile SID")
+            raise PilotError("Missing AppContainer SID")
         stack.callback(api.FreeSid, sid)
         length = api.GetLengthSid(sid)
         if not 8 <= length <= 68:

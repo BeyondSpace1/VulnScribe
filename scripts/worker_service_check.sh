@@ -32,7 +32,8 @@ for _ in {1..50}; do
 done
 test "$(cat "$leaf/pids.current")" = 2
 # The second UID must see contention, not a generic socket error.
-"${run[@]}" --wait --pipe --uid=nobody -p "JoinsNamespaceOf=$unit" "${python[@]}" '
+check_contention() {
+"${run[@]}" --wait --pipe --uid=nobody "$@" "${python[@]}" '
 import os
 from scripts.worker_admission import PilotBusy, pilot_slot
 if os.geteuid() == 0:
@@ -43,6 +44,10 @@ try:
 except PilotBusy:
     print("Second account denied while holder active")
 '
+}
+check_contention -p "JoinsNamespaceOf=$unit"
+# With a fresh private network the installation lock must still reject entry.
+check_contention
 test "$(cat "$leaf/pids.current")" = 2
 sudo -n /usr/bin/systemctl kill --kill-whom=main --signal=SIGKILL "$unit"
 for _ in {1..50}; do

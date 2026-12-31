@@ -39,3 +39,16 @@ class AdmissionTests(unittest.TestCase):
             self.assertEqual(client(), 23)
             raise RuntimeError("simulate cancellation")
         self.assertEqual(client(), 0)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux file reservation")
+    def test_installation_lock_release_and_failure(self):
+        from scripts.worker_admission import _installation_slot
+
+        with _installation_slot(), self.assertRaises(PilotBusy), _installation_slot():
+            self.fail("duplicate lock")
+        with _installation_slot():
+            pass
+        with patch("fcntl.flock", side_effect=OSError(errno.EPERM, "")):
+            with self.assertRaises(PilotError) as caught, _installation_slot():
+                self.fail("unverified admission")
+            self.assertNotIsInstance(caught.exception, PilotBusy)

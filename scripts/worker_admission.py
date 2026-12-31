@@ -14,6 +14,25 @@ class PilotBusy(PilotError):
 
 
 @contextmanager
+def _installation_slot():
+    """Also serialize private namespaces sharing the same installed file."""
+    import fcntl
+
+    try:
+        lease = open(__file__, "rb")
+    except OSError:
+        raise PilotError("Installation reservation unavailable") from None
+    with lease:
+        try:
+            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise PilotBusy("Installation slot occupied") from None
+        except OSError:
+            raise PilotError("Installation lock failed") from None
+        yield
+
+
+@contextmanager
 def _linux_slot():
     # Abstract addresses have no filesystem entry. Never listen or exchange data.
     try:
@@ -27,7 +46,8 @@ def _linux_slot():
             if exc.errno == errno.EADDRINUSE:
                 raise PilotBusy("Pilot slot occupied") from None
             raise PilotError("Local reservation failed") from None
-        yield
+        with _installation_slot():
+            yield
 
 
 @contextmanager
