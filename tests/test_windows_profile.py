@@ -3,6 +3,7 @@
 import multiprocessing
 import sys
 import unittest
+from unittest.mock import Mock, call
 
 
 def _controller(channel):
@@ -46,3 +47,16 @@ class ProfileTests(unittest.TestCase):
                     controller.terminate()
                     controller.join(5)
                 controller.close()
+
+
+class ProfileTimeoutTests(unittest.TestCase):
+    def test_hung_guard_never_confirms_cleanup(self):
+        from scripts.windows_appcontainer_probe import PilotError, _finish_profile
+
+        guard = Mock(exitcode=None)
+        guard.terminate.side_effect = lambda: setattr(guard, "exitcode", 1)
+        with self.assertRaisesRegex(PilotError, "timed out"):
+            _finish_profile(guard)
+        guard.terminate.assert_called_once_with()
+        self.assertEqual(guard.join.call_args_list, [call(10), call(5)])
+        guard.close.assert_called_once_with()

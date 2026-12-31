@@ -111,13 +111,22 @@ def _profile():
             yield identity
         finally:
             parent.close()
-            guard.join(10)
-            if guard.exitcode is None:
-                raise PilotError("Profile cleanup timed out")
-            status = guard.exitcode
-            guard.close()
-            if status != 0:
-                raise PilotError("Profile cleanup unconfirmed")
+            _finish_profile(guard)
+
+
+def _finish_profile(guard):
+    guard.join(10)
+    if guard.exitcode is None:
+        guard.terminate()
+        guard.join(5)
+        if guard.exitcode is None:
+            raise PilotError("Profile helper termination unconfirmed")
+        guard.close()
+        raise PilotError("Profile cleanup timed out")
+    status = guard.exitcode
+    guard.close()
+    if status != 0:
+        raise PilotError("Profile cleanup unconfirmed")
 
 
 def probe_appcontainer(*, exercise=False, network=False):

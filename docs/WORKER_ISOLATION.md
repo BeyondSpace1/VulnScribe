@@ -139,7 +139,8 @@ or successful execution under the restricted token.
 A separate Windows helper owns each randomly named profile. The controller
 receives only its SID. Closing the private pipe or losing the controller
 triggers deletion. Normal completion requires a successful helper exit.
-Simultaneous loss of the helper and controller can still leave profile data.
+A timed-out helper is terminated and cleanup is reported as unconfirmed.
+Helper loss can leave profile data. The disconnect test uses an idle profile.
 The fixture checks the child identity before resume. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local

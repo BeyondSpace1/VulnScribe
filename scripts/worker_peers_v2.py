@@ -108,4 +108,3 @@ if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.platform != "linux":
         raise SystemExit("Run through the Linux broker v2 verification service")
     raise SystemExit(_child())
-
