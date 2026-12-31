@@ -136,11 +136,14 @@ or successful execution under the restricted token.
 
 ## AppContainer identity and access fixtures
 
-A separate Windows helper owns each randomly named profile. The controller
-receives only its SID. Closing the private pipe or losing the controller
-triggers deletion. Normal completion requires a successful helper exit.
-A timed-out helper is terminated and cleanup is reported as unconfirmed.
-Helper loss can leave profile data. The disconnect test uses an idle profile.
+The helper creates a random profile, then starts a cleanup process for
+that name only. It waits for readiness before returning the SID and watcher
+PID over the private channel. Controller loss closes the first channel.
+Helper loss closes the second. The watcher retries deletion for up to 50
+attempts and reports failure if deletion remains unconfirmed. The native
+disconnect tests use idle profiles after handoff. Loss before handoff,
+simultaneous loss of the watcher, or a host crash can leave profile data.
+There is no automatic deletion of unknown profiles on restart.
 The fixture checks the child identity before resume. It requests no capabilities and checks the suspended child's actual
 AppContainer flag, package SID, capability count, elevation and UI access.
 The identity case stays suspended. Two additional cases compile a fixed local
@@ -418,3 +421,43 @@ reservation gap, aliasing of kernel handles, assignment before resume,
 identity and mount boundaries, and failed cleanup before retry. Verify both
 service entry points still refuse isolated scan requests. Keep dispatch
 disabled until the remaining platform evidence and independent decision exist.
+
+### Provisioned Linux host reservation and generated workloads
+
+The disposable runner provisions a single root-owned, read-only reservation
+file under /run and binds it at the same path for two distinct application
+copies. Both services require the host lock. An error opening or inspecting
+the file stops the exercise. Only contention at the nonblocking flock call
+can confirm denial. The holder and contender use different private networks.
+After the holder stops the same reservation must admit the generated cases.
+
+Each case uses a fresh transient systemd service. The system privilege
+dropper clears supplementary groups and capabilities before Python runs.
+The benchmark checks the dynamic identity, empty capability sets, no new
+privileges, read-only working tree, inaccessible marker and denial of an
+IPv4 socket before and after analysis. The workflow uses five hash-locked
+Python dependencies. Measurements cover the same eight generated cases as
+the baseline. They exclude service startup and include no source or results.
+
+Limits are 256 MiB, zero swap, six tasks, 50% CPU and 30 seconds per service.
+This is cooperative admission within one provisioned run. It requires a
+common stable lock inode, does not aggregate independent cgroups and does
+not prevent an uncooperative client starting its own service. The checks
+do not certify every mount, runtime dependency or platform. No deployment,
+real artifact ingestion or change to the isolation refusal path is included.
+
+[Linux run 52898410624](https://github.com/BeyondSpace1/VulnScribe/actions/runs/52898410624)
+tested ba577bd. Separate-installation admission was denied while held.
+All eight cases completed. Four descriptors remained with the lock held.
+Single-trial measurements exclude service startup and are not ceilings.
+
+| Generated input | Jobs | Wall ms | CPU ms | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Python 5,000 | 1 | 3.08 | 3.16 | 33412 |
+| Python 5,000 | 2 | 56.26 | 5.02 | 33640 |
+| Python 500,000 | 1 | 227.05 | 125.47 | 61120 |
+| Python 500,000 | 2 | 501.68 | 250.39 | 76308 |
+| HTTP 2,000 | 1 | 1.12 | 0.95 | 33260 |
+| HTTP 2,000 | 2 | 1.65 | 1.83 | 33292 |
+| HTTP 200,000 | 1 | 1.41 | 1.48 | 34080 |
+| HTTP 200,000 | 2 | 2.55 | 2.78 | 34448 |

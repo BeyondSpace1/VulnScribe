@@ -73,7 +73,7 @@ class ProfileTimeoutTests(unittest.TestCase):
         with self.assertRaisesRegex(PilotError, "timed out"):
             _finish_profile(guard)
         guard.terminate.assert_called_once_with()
-        self.assertEqual(guard.join.call_args_list, [call(10), call(5)])
+        self.assertEqual(guard.join.call_args_list, [call(30), call(5)])
         guard.close.assert_called_once_with()
 
     def test_failed_watcher_start_retries_cleanup_without_admission(self):
@@ -86,4 +86,27 @@ class ProfileTimeoutTests(unittest.TestCase):
         ):
             pilot._finish_profile(watcher, fallback="fixture")
         watcher.close.assert_called_once_with()
+        delete.assert_called_once_with("fixture", retry=True)
+
+    def test_controller_allows_nested_watcher_timeout_and_deletion(self):
+        from scripts import windows_appcontainer_probe as pilot
+
+        helper = Mock(exitcode=None)
+        watcher = Mock(exitcode=None)
+        watcher.terminate.side_effect = lambda: setattr(watcher, "exitcode", 1)
+
+        def finish_inner(timeout):
+            with self.assertRaisesRegex(pilot.PilotError, "timed out"):
+                pilot._finish_profile(watcher, fallback="fixture")
+            elapsed = sum(item.args[0] for item in watcher.join.call_args_list) + 5
+            self.assertGreater(timeout, elapsed)
+            helper.exitcode = 1
+
+        helper.join.side_effect = finish_inner
+        with (
+            patch.object(pilot, "_delete_profile") as delete,
+            self.assertRaisesRegex(pilot.PilotError, "unconfirmed"),
+        ):
+            pilot._finish_profile(helper)
+        helper.terminate.assert_not_called()
         delete.assert_called_once_with("fixture", retry=True)

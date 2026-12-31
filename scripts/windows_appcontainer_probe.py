@@ -150,7 +150,9 @@ def _profile():
 
 
 def _finish_profile(guard, *, fallback=None):
-    guard.join(10)
+    # The outer controller must allow the helper to finish its own 10 s
+    # wait, 5 s termination check and 5 s deletion retries plus scheduling.
+    guard.join(30 if fallback is None else 10)
     if guard.exitcode is None:
         guard.terminate()
         guard.join(5)
