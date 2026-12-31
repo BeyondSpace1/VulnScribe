@@ -79,3 +79,27 @@ def pilot_slot():
     if sys.platform == "win32":
         return _windows_slot()
     raise PilotError("Unsupported admission platform")
+
+
+@contextmanager
+def host_slot():
+    """Mandatory shared lock for the separately provisioned system pilot."""
+    import fcntl
+    import os
+    import stat
+
+    with ExitStack() as stack:
+        try:
+            fd = os.open("/run/vulnscribe-pilot.lock",
+                         os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+            stack.callback(os.close, fd)
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                    or info.st_mode & 0o222 or info.st_nlink != 1):
+                raise PilotError("Untrusted host reservation")
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise PilotBusy("Host slot occupied") from None
+        except OSError:
+            raise PilotError("Host reservation unavailable") from None
+        yield

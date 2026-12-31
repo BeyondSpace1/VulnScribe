@@ -42,3 +42,5 @@ jobs:
           test ! -e /sys/fs/cgroup/system.slice/vulnscribe-broker-v2.service
       - name: Check cross-account admission and abrupt system service teardown
         run: bash scripts/worker_service_check.sh
+      - name: Verify shared host admission and isolated generated workloads
+        run: bash scripts/worker_isolated.sh
