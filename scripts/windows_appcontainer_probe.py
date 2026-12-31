@@ -57,14 +57,34 @@ def _verify_identity(api, token, expected):
         raise PilotError("Unexpected capabilities")
 
 
+def _delete_profile(name):
+    remove = ct.WinDLL("userenv.dll").DeleteAppContainerProfile
+    remove.argtypes = [ct.c_wchar_p]
+    for _ in range(50):
+        if remove(name) == 0:
+            return
+        time.sleep(0.1)
+    raise PilotError("Temporary profile cleanup failed")
+
+
+def _profile_watch(channel, name):
+    # Spawned only after successful creation. Never accept a name over IPC.
+    with channel:
+        try:
+            channel.send_bytes(b"R")
+            channel.recv_bytes(1)
+        except (EOFError, BrokenPipeError):
+            pass
+        finally:
+            _delete_profile(name)
+
+
 def _serve_profile(channel):
-    """Only this helper owns the generated name. Disconnect means cleanup."""
+    """Hand cleanup to a separate process before exposing the identity."""
     userenv = ct.WinDLL("userenv.dll")
     api = ct.WinDLL("advapi32.dll")
     create = userenv.CreateAppContainerProfile
     create.argtypes = [ct.c_wchar_p, ct.c_wchar_p, ct.c_wchar_p, _H, _D, _P(_H)]
-    remove = userenv.DeleteAppContainerProfile
-    remove.argtypes = [ct.c_wchar_p]
     api.FreeSid.argtypes = [_H]
     api.FreeSid.restype = _H
     api.GetLengthSid.argtypes = [_H]
@@ -73,29 +93,36 @@ def _serve_profile(channel):
     with channel:
         if create(name, name, name, None, 0, ct.byref(sid)) != 0:
             raise PilotError("Temporary profile creation failed")
+        watcher = None
         try:
             length = api.GetLengthSid(sid) if sid.value else 0
             if not 8 <= length <= 68:
                 raise PilotError("Invalid profile identity")
-            channel.send_bytes(ct.string_at(sid, length))
-            try:
-                channel.recv_bytes(1)
-            except EOFError:
-                pass
+            ctx = multiprocessing.get_context("spawn")
+            owner, cleanup = ctx.Pipe()
+            with owner, cleanup:
+                process = ctx.Process(target=_profile_watch, args=(cleanup, name))
+                process.start()
+                watcher = process
+                cleanup.close()
+                if not owner.poll(10) or owner.recv_bytes(1) != b"R":
+                    raise PilotError("Profile recovery unavailable")
+                channel.send_bytes(watcher.pid.to_bytes(4, "little") + ct.string_at(sid, length))
+                try:
+                    channel.recv_bytes(1)
+                except EOFError:
+                    pass
         finally:
             if sid.value:
                 api.FreeSid(sid)
-            # Job teardown after abrupt controller death may still be in flight.
-            for _ in range(30):
-                if remove(name) == 0:
-                    break
-                time.sleep(0.1)
+            if watcher is None:
+                _delete_profile(name)
             else:
-                raise PilotError("Temporary profile cleanup failed")
+                _finish_profile(watcher)
 
 
 @contextmanager
-def _profile():
+def _profile_lease():
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
     with parent, child:
@@ -105,13 +132,20 @@ def _profile():
         try:
             if not parent.poll(15):
                 raise PilotError("Profile helper unavailable")
-            identity = parent.recv_bytes(68)
+            message = parent.recv_bytes(72)
+            identity = message[4:]
             if not 8 <= len(identity) <= 68:
                 raise PilotError("Missing profile identity")
-            yield identity
+            yield identity, int.from_bytes(message[:4], "little")
         finally:
             parent.close()
             _finish_profile(guard)
+
+
+@contextmanager
+def _profile():
+    with _profile_lease() as (identity, _):
+        yield identity
 
 
 def _finish_profile(guard):

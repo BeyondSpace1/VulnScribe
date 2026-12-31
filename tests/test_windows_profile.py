@@ -7,17 +7,23 @@ from unittest.mock import Mock, call
 
 
 def _controller(channel):
-    from scripts.windows_appcontainer_probe import _profile
+    from scripts.windows_appcontainer_probe import _profile_lease
 
-    with _profile():
+    with _profile_lease() as (_, watcher):
         (guard,) = multiprocessing.active_children()
-        channel.send_bytes(guard.pid.to_bytes(4, "little"))
+        channel.send_bytes(guard.pid.to_bytes(4, "little") + watcher.to_bytes(4, "little"))
         channel.recv_bytes(1)
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows required")
 class ProfileTests(unittest.TestCase):
     def test_profile_helper_outlives_abrupt_controller_exit(self):
+        self._exercise(False)
+
+    def test_cleanup_after_controller_and_helper_loss(self):
+        self._exercise(True)
+
+    def _exercise(self, stop_helper):
         import _winapi as win
 
         ctx = multiprocessing.get_context("spawn")
@@ -28,10 +34,19 @@ class ProfileTests(unittest.TestCase):
             child.close()
             try:
                 self.assertTrue(observer.poll(25))
-                pid = int.from_bytes(observer.recv_bytes(4), "little")
-                handle = win.OpenProcess(0x00101000, False, pid)
+                message = observer.recv_bytes(8)
+                pid = int.from_bytes(message[:4], "little")
+                watcher = int.from_bytes(message[4:], "little")
+                handle = win.OpenProcess(0x00101000, False, watcher if stop_helper else pid)
                 try:
                     self.assertEqual(win.WaitForSingleObject(handle, 0), win.WAIT_TIMEOUT)
+                    if stop_helper:
+                        helper = win.OpenProcess(0x00100001, False, pid)
+                        try:
+                            win.TerminateProcess(helper, 72)
+                            self.assertEqual(win.WaitForSingleObject(helper, 5000), 0)
+                        finally:
+                            win.CloseHandle(helper)
                     controller.terminate()
                     controller.join(5)
                     self.assertIsNotNone(controller.exitcode)
