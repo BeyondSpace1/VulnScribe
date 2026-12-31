@@ -1,5 +1,6 @@
 ﻿import ast
 import re
+from bisect import bisect_right
 from pathlib import Path
 from typing import ClassVar
 
@@ -13,6 +14,82 @@ from vulnscribe.security.limits import (
     MAX_SOURCE_LINES,
     AnalysisLimitError,
 )
+
+
+def _script_lines(lines, language):
+    """Mask ordinary script quotes and comments, preserving original line offsets.
+
+    Keep ambiguous slash and template syntax visible for manual review.
+    """
+    block = False
+    raw = False
+    for line in lines:
+        visible = list(line)
+        i = 0
+        while i < len(line):
+            if raw:
+                end = line.find("`", i)
+                stop = len(line) if end < 0 else end + 1
+                visible[i:stop] = "_" * (stop - i)
+                raw = end < 0
+                i = stop
+            elif block:
+                end = line.find("*/", i)
+                stop = len(line) if end < 0 else end + 2
+                visible[i:stop] = " " * (stop - i)
+                block = end < 0
+                i = stop
+            elif line.startswith("//", i) or (
+                language == "php" and line[i] == "#" and not line.startswith("#[", i)
+            ):
+                end = line.find("?>", i) if language == "php" else -1
+                stop = len(line) if end < 0 else end
+                visible[i:stop] = " " * (stop - i)
+                i = stop
+            elif line.startswith("/*", i):
+                block = True
+                visible[i:i + 2] = "  "
+                i += 2
+            elif language == "go" and line[i] == "`":
+                raw = True
+                visible[i] = "_"
+                i += 1
+            elif line[i] in "/`" and language in {"javascript", "typescript"}:
+                break
+            elif line[i] in ("'", '"'):
+                start = i
+                i += 1
+                while i < len(line) and line[i] != line[start]:
+                    i += 2 if line[i] == "\\" else 1
+                if i >= len(line):
+                    break
+                i += 1
+                if language == "go" and re.fullmatch(r":\d+", line[start + 1:i - 1]):
+                    continue
+                visible[start:i] = "_" * (i - start)
+            else:
+                i += 1
+        yield "".join(visible)
+
+
+def _locations(rule, lines):
+    """Return one span per starting line, including whitespace across lines."""
+    pattern = re.compile(rule["pattern"], re.IGNORECASE)
+    if rule["id"] not in {"VS-JS-002", "VS-GO-001"}:
+        for number, line in enumerate(lines, 1):
+            if pattern.search(line):
+                yield number, number
+        return
+
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line) + 1)
+    previous = 0
+    for match in pattern.finditer("\n".join(lines)):
+        first = bisect_right(starts, match.start())
+        if first != previous:
+            yield first, bisect_right(starts, match.end() - 1)
+            previous = first
 
 
 class StaticCodeScanner(BaseScanner):
@@ -86,7 +163,7 @@ class StaticCodeScanner(BaseScanner):
              desc="Dynamic evaluation can turn data into executable code. Confirm whether untrusted input can reach this call.",
              severity=Severity.HIGH, confidence="medium", cwe="CWE-95", owasp="A05:2025 - Injection",
              fix="Replace dynamic evaluation with explicit logic or safe data parsing."),
-        dict(id="VS-JS-002", langs={"javascript", "typescript"}, pattern=r"\.innerHTML\s*=", title="Potential unsafe HTML sink",
+        dict(id="VS-JS-002", langs={"javascript", "typescript"}, pattern=r"\.innerHTML\s*=(?!=|>)", title="Potential unsafe HTML sink",
              desc="innerHTML interprets strings as HTML. Determine whether the assigned value can contain attacker-controlled content.",
              severity=Severity.MEDIUM, confidence="low", cwe="CWE-79", owasp="A05:2025 - Injection",
              fix="Prefer textContent for text. If HTML is required, use a vetted sanitizer and contextual output encoding."),
@@ -133,20 +210,31 @@ class StaticCodeScanner(BaseScanner):
             if tree is not None and sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
                 raise AnalysisLimitError("Source exceeds parser limits")
 
+        searchable = source_lines
+        if language in {"javascript", "typescript", "php", "go"}:
+            searchable = list(_script_lines(source_lines, language))
+
         for rule in self.RULES:
             if language not in rule["langs"]:
                 continue
 
-            # AST-based detection for direct Python eval()/exec() calls.
-            if rule["id"] == "VS-PY-001" and language == "python":
+            # Only actual calls qualify, including calls spanning multiple lines.
+            if rule["id"] in {"VS-PY-001", "VS-PY-002"} and language == "python":
                 if tree is None:
                     continue
 
                 for node in ast.walk(tree):
-                    if not (
-                        isinstance(node, ast.Call)
-                        and isinstance(node.func, ast.Name)
-                        and node.func.id in {"eval", "exec"}
+                    if not isinstance(node, ast.Call):
+                        continue
+                    func = node.func
+                    if rule["id"] == "VS-PY-001":
+                        if not isinstance(func, ast.Name) or func.id not in {"eval", "exec"}:
+                            continue
+                    elif not (
+                        isinstance(func, ast.Attribute)
+                        and func.attr in {"load", "loads"}
+                        and isinstance(func.value, ast.Name)
+                        and func.value.id == "pickle"
                     ):
                         continue
 
@@ -319,22 +407,32 @@ class StaticCodeScanner(BaseScanner):
                 continue
 
             # Regex-based checks for the remaining rules.
-            for line_no, line in enumerate(source_lines, 1):
-                if not re.search(rule["pattern"], line, re.IGNORECASE):
-                    continue
+            for line_no, last in _locations(rule, searchable):
+                line = " ".join(source_lines[line_no - 1:last])
+
+                title, description = rule["title"], rule["desc"]
+                if rule["id"] == "VS-PY-004":
+                    if line.lstrip().startswith("#"):
+                        title = "Possible credential in comment text"
+                    else:
+                        title = "Potential hardcoded credential or example"
+                    description = (
+                        "A credential-like literal appears in source text. Review whether "
+                        "it is sensitive, including in comments, strings and examples."
+                    )
 
                 cwe_num = rule["cwe"].split("-")[-1]
                 add_finding(Finding(
                     rule_id=rule["id"],
-                    title=rule["title"],
-                    description=rule["desc"],
+                    title=title,
+                    description=description,
                     severity=rule["severity"],
                     confidence=rule["confidence"],
                     cwe_id=rule["cwe"],
                     owasp_category=rule["owasp"],
                     affected_component=target.filename,
                     line_start=line_no,
-                    line_end=line_no,
+                    line_end=last,
                     evidence=line.strip()[:500],
                     remediation=rule["fix"],
                     references=[

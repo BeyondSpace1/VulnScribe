@@ -1,0 +1,32 @@
+name: Windows worker pilot
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-worker:
+    name: Windows synthetic worker checks
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Verify native platform and run synthetic checks
+        shell: pwsh
+        run: |
+          python -S -c "import sys, struct; sys.exit(0 if sys.platform == 'win32' and struct.calcsize('P') == 8 else 1)"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -S -m unittest discover -s tests -p "test_windows_*.py" -v

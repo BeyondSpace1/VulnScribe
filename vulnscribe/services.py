@@ -12,8 +12,15 @@ class ScanCapacityError(RuntimeError):
     """All analysis slots are occupied."""
 
 
+class IsolationUnavailable(RuntimeError):
+    """No approved isolated scanner is available."""
+
+
 class ScanService:
-    def __init__(self, registry=None, max_concurrent: int = 2):
+    def __init__(self, registry=None, max_concurrent: int = 2, *, require_isolation=False):
+        if type(require_isolation) is not bool:
+            raise ValueError("require_isolation must be boolean")
+        self._require_isolation = require_isolation
         if max_concurrent < 1:
             raise ValueError("max_concurrent must be positive")
         self.registry = registry if registry is not None else ScannerRegistry()
@@ -31,6 +38,9 @@ class ScanService:
         if not self._slots.acquire(blocking=False):
             raise ScanCapacityError("Analysis capacity unavailable")
         try:
+            if self._require_isolation:
+                # A successful synthetic pilot never grants access to the registry.
+                raise IsolationUnavailable("Isolated scanning unavailable")
             result = self.registry.run(target)
             return protect_result(result, origin="engine_generated")
         finally:

@@ -1,0 +1,15 @@
+[
+  ["python","VS-PY-001","eval(formula, context)","exec(program, context)","literal_eval(formula)","print(\"exec(program)\")"],
+  ["python","VS-PY-002","pickle.load(stream)","pickle.loads(\n    record\n)","json.loads(record)","\"\"\"pickle.load(stream)\"\"\""],
+  ["python","VS-PY-003","subprocess.call(task, shell=True)","subprocess.run(\n    task, shell=True\n)","subprocess.run(task, shell=False)","print(\"subprocess.call(task, shell=True)\")"],
+  ["python","VS-PY-004","secret = \"SYNTHETIC_CHECK_824\"","# access_token = \"SYNTHETIC_CHECK_825\"","secret = get_value()","password = \"replace_me\""],
+  ["python","VS-PY-005","db.execute(\"SELECT \" + column)","db.execute(f\"SELECT {column}\")","db.execute(\"SELECT ?\", (column,))","db.execute(\"SELECT 42\")"],
+  ["php","VS-PHP-001","<?php eval($formula);","<?php eval(\n $formula\n);","<?php // eval($formula);","<?php echo \"eval(documentation)\";"],
+  ["php","VS-PHP-002","<?php mysql_query(\"SELECT \" . $field);","<?php mysqli_query($db, \"SELECT \" . $name);","<?php mysql_query(\"SELECT 42\");","<?php // mysql_query(\"SELECT \" . $field);"],
+  ["php","VS-PHP-003","<?php include_once $view;","<?php require($template);","<?php include \"fixed.php\";","<?php /* require($template); */"],
+  ["javascript","VS-JS-001","eval(expression);","new Function(body);","const label = \"eval(x)\";","// new Function(body);"],
+  ["javascript","VS-JS-002","panel.innerHTML = markup;","panel.innerHTML\n = markup;","panel.innerHTML === markup;","panel.textContent = markup;"],
+  ["typescript","VS-JS-001","eval(scriptText);","new Function(sourceText);","const label: string = \"eval(note)\";","/* eval(note); */"],
+  ["typescript","VS-JS-002","card.innerHTML = html;","card.innerHTML = \"Title\";","// card.innerHTML = html;","card.textContent = text;"],
+  ["go","VS-GO-001","http.ListenAndServe(\":8211\", handler)","http.ListenAndServe(\n\":8212\", handler)","http.ListenAndServe(\"127.0.0.1:8211\", handler)","// http.ListenAndServe(\":8211\", handler)"]
+]
