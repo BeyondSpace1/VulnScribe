@@ -76,3 +76,27 @@ Record revision, platform, reviewer, date, expected and observed outcomes and
 unresolved failures privately. Publish only sanitized status. Provisioning,
 independent review and drills remain pending. This design cannot clear the
 [release hold](https://github.com/BeyondSpace1/VulnScribe/issues/19).
+
+## Phase 1.6 synthetic decision model
+
+Run python -m unittest discover -s tests -p test_evidence_policy.py from a
+trusted checkout. The model in scripts/evidence_policy.py accepts an opaque
+job ID and a fixed operation. Its three interfaces separate trusted current
+metadata, provider verification and audit acknowledgement. Test doubles
+supply all decisions. There is no data path, default provider, persistent
+writer, user-facing endpoint or connection to the CLI or preview.
+
+A SAVE tests eligibility for an already prepared revision. A reviewer grant
+permits READ only for the exact record while both expiries remain valid.
+DELETE represents an owner request to mark a record for disposal even when
+a key is lost. REOPEN evaluates quarantine release only. It requires two
+distinct approved identities and an independently verified checkpoint.
+Neither operation changes state. Simulated audit events contain the operation,
+job ID, revision and policy decision. A positive decision without a successful
+audit acknowledgement still denies the operation.
+
+Before integration, bind each provider decision to the actual evidence bytes
+and trusted revision, verify storage handles and key custody, enforce trusted
+time, and commit state changes and audit outcomes atomically. A previously
+returned decision cannot authorize a later operation. Keep all managed
+operations disabled until recovery drills and independent review are complete.
