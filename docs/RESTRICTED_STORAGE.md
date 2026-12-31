@@ -100,3 +100,26 @@ and trusted revision, verify storage handles and key custody, enforce trusted
 time, and commit state changes and audit outcomes atomically. A previously
 returned decision cannot authorize a later operation. Keep all managed
 operations disabled until recovery drills and independent review are complete.
+
+### Volatile lifecycle drill
+
+The separate scripts/evidence_drill.py exercise handles one literal synthetic
+report per instance. No file, CLI, API, scanner or managed destination is
+connected. The optional local cryptography provider uses AES-256-GCM with
+fresh per-write keys and nonces. Associated data binds owner, job, revision
+and expiry. The snapshot holds only nonce and ciphertext. A separate
+in-memory custody object must survive recovery. A successful drill checks
+the fixture, rotates its key and requires a separate quarantine release.
+
+The journal recomputes an HMAC-SHA-256 chain against the live verifier's
+head and count. This detects edited, reordered and truncated entries while
+that verifier remains trusted. It cannot detect rollback of the whole
+process. Events describe policy decisions, not successful storage outcomes.
+Disposal sets a tombstone before dropping key references and removing the
+live copy. Expiry disposal requires an explicit call. Python cannot guarantee
+memory erasure. No durable audit, scheduling, crash recovery, independent
+key service or production encryption is provided.
+
+Run the policy tests above in an environment with cryptography installed
+to exercise the three provider cases. Without it, these tests skip and
+encryption has no plaintext fallback. Dependency locks remain unchanged.

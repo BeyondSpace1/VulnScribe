@@ -1,8 +1,10 @@
 import unittest
 from dataclasses import replace
+from importlib.util import find_spec
 from unittest.mock import Mock
 from uuid import UUID
 
+from scripts.evidence_drill import Drill, Journal, Refused
 from scripts.evidence_policy import (
     Audit,
     Authority,
@@ -119,3 +121,68 @@ class EvidencePolicyTests(unittest.TestCase):
             self.auth.clock.return_value = now
             self.assertFalse(self.policy.decide(JOB, Operation.READ))
         self.provider.approved.assert_not_called()
+
+    def test_audit_tamper(self):
+        journal = Journal()
+        policy = Policy(self.auth, self.provider, journal)
+        self.assertTrue(policy.decide(JOB, Operation.SAVE))
+        self.assertTrue(policy.decide(JOB, Operation.READ))
+        entries = journal.entries.copy()
+        self.assertTrue(journal.continuous(2))
+        self.assertFalse(journal.continuous(1))
+        for changed in (entries[:1], entries[::-1], entries * 2,
+                        [entries[0], replace(entries[1], allowed=False)]):
+            journal.entries[:] = changed
+            self.assertFalse(policy.decide(JOB, Operation.READ))
+            self.assertEqual(journal.entries, changed)
+
+    def _fixture(self):
+        if not find_spec("cryptography"):
+            self.skipTest("Optional local AES-GCM provider unavailable")
+        journal = Journal()
+        drill = Drill(Policy(self.auth, self.provider, journal), RECORD)
+        drill.save()
+        drill.verify_read()
+        self.auth.approval.side_effect = lambda _: Recovery(OWNER, OTHER, journal.checkpoint)
+        return drill, drill.live
+
+    def test_quarantined_restore_and_key_rotation(self):
+        drill, backup = self._fixture()
+        self.assertNotIn(b"synthetic report", backup.ciphertext)
+        drill.quarantine()
+        self.auth.quarantined.return_value = True
+        with self.assertRaises(Refused):
+            drill.recover(replace(backup, ciphertext=bytes(32)))
+        self.assertIsNone(drill.live)
+        drill.recover(backup)
+        with self.assertRaises(Refused):
+            drill.verify_read()
+        self.auth.quarantined.return_value = False
+        drill.verify_read()
+        with self.assertRaises(Refused):
+            drill.custody.verify(RECORD, backup)
+
+    def test_expiry_and_rollback(self):
+        drill, backup = self._fixture()
+        self.auth.clock.return_value = RECORD.expires
+        drill.dispose()
+        self.auth.clock.return_value = 100
+        self.assertIsNone(drill.live)
+        with self.assertRaises(Refused):
+            drill.verify_read()
+        with self.assertRaises(Refused):
+            drill.custody.verify(RECORD, backup)
+        with self.assertRaises(Refused):
+            drill.recover(backup)
+
+    def test_disposal_retry(self):
+        drill, _ = self._fixture()
+        retire = drill.custody.retire
+        drill.custody.retire = Mock(side_effect=OSError)
+        with self.assertRaises(OSError):
+            drill.dispose()
+        with self.assertRaises(Refused):
+            drill.verify_read()
+        drill.custody.retire = retire
+        drill.dispose()
+        self.assertIsNone(drill.live)
